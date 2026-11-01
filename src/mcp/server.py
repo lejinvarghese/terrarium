@@ -1,3 +1,5 @@
+import base64
+import mimetypes
 import os
 import sys
 from pathlib import Path
@@ -10,8 +12,11 @@ import httpx  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 from fastmcp import FastMCP  # noqa: E402
 from recipe_scrapers import SCRAPERS, scrape_me  # noqa: E402
-from runware import IImageInference, IPromptEnhance, Runware  # noqa: E402
-from runware.types import ILora  # noqa: E402
+from runware import IImageInference, IPromptEnhance, IVideoInference, Runware  # noqa: E402
+from runware.types import (
+    IFrameImage,  # noqa: E402
+    ILora,  # noqa: E402
+)
 from telegram import Bot  # noqa: E402
 
 from src.engine import memory_store, user_db  # noqa: E402
@@ -41,6 +46,12 @@ dimensions = {
     "portrait": "512x768",
     "landscape": "1344x768",
     "square": "640x640",
+}
+
+video_dimensions = {
+    "landscape": "1280x720",
+    "portrait": "720x1280",
+    "square": "720x720",
 }
 
 google_dimensions = {
@@ -121,6 +132,115 @@ async def generate_image(
 
     images = await runware.imageInference(requestImage=request_image)
     return images
+
+
+def _video_size(orientation: str, width: int | None, height: int | None) -> tuple[int, int]:
+    if width and height:
+        return width, height
+    if orientation not in video_dimensions:
+        raise ValueError(f"orientation must be one of {sorted(video_dimensions)}")
+    w, h = video_dimensions[orientation].split("x")
+    return int(w), int(h)
+
+
+def _as_input_image(img: str) -> str:
+    """URLs pass through; a local file becomes a data URI."""
+    path = Path(img).expanduser()
+    if img.startswith(("http://", "https://", "data:")) or not path.is_file():
+        return img
+    mime = mimetypes.guess_type(path.name)[0] or "image/png"
+    return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode()}"
+
+
+def _frame_images(first: str | None, last: str | None) -> list[IFrameImage]:
+    return [
+        IFrameImage(inputImage=_as_input_image(img), frame=where)
+        for img, where in ((first, "first"), (last, "last"))
+        if img
+    ]
+
+
+async def _run_video(runware: Runware, request: IVideoInference) -> list:
+    """Video runs asynchronously: the first reply is just a task id (the job is
+    already paid for), so log it and poll until the clip is ready."""
+    videos = await runware.videoInference(requestVideo=request)
+    if isinstance(videos, list):
+        return videos
+    click.secho(f"Video task started: {videos.taskUUID}", fg="cyan")
+    return await runware.getResponse(taskUUID=videos.taskUUID, numberResults=1)
+
+
+async def _video_result(video, index: int, output_dir: str | None) -> dict:
+    item = {"url": video.videoURL, "cost": video.cost, "seed": video.seed}
+    if not (output_dir and video.videoURL):
+        return item
+    out = Path(output_dir).expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+    dest = out / f"{video.videoUUID or video.taskUUID}-{index}.mp4"
+    async with httpx.AsyncClient(timeout=300, follow_redirects=True) as client:
+        resp = await client.get(video.videoURL)
+        resp.raise_for_status()
+        dest.write_bytes(resp.content)
+    item["path"] = str(dest)
+    return item
+
+
+@mcp.tool()
+async def generate_video(
+    prompt: str,
+    model_id: str,
+    duration: float = 5,
+    orientation: str = "landscape",
+    first_frame: str | None = None,
+    last_frame: str | None = None,
+    negative_prompt: str | None = None,
+    width: int | None = None,
+    height: int | None = None,
+    seed: int | None = None,
+    output_dir: str | None = None,
+) -> list[dict]:
+    """Create a short video clip with AI video generation (text-to-video, or
+    image-to-video when a first frame is given). Video generation costs real
+    money, so the cost of each clip is reported back.
+
+    Args:
+        prompt: Text description of the motion and scene
+        model_id: Runware video model AIR id (required: there is no default,
+            because price and supported sizes/durations differ widely by model)
+        duration: Clip length in seconds (each model supports its own set)
+        orientation: landscape, portrait or square; ignored if width and height are given
+        first_frame: Optional image URL, or local file path, to animate from
+        last_frame: Optional image URL, or local file path, to end on
+        negative_prompt: Things to avoid
+        width: Override the width implied by orientation
+        height: Override the height implied by orientation
+        seed: Optional seed for repeatability
+        output_dir: If set, each clip is also downloaded here as an .mp4 and
+            its path is returned as "path"
+    """
+    if not RUNWARE_API_KEY:
+        raise ValueError("RUNWARE_API_KEY is not set")
+    width, height = _video_size(orientation, width, height)
+    request_params = {
+        "positivePrompt": prompt,
+        "model": model_id,
+        "duration": duration,
+        "width": width,
+        "height": height,
+        "outputType": "URL",
+        "outputFormat": "MP4",
+        "includeCost": True,
+        "numberResults": 1,
+    }
+    frames = _frame_images(first_frame, last_frame)
+    optional = {"frameImages": frames, "negativePrompt": negative_prompt, "seed": seed}
+    request_params.update({k: v for k, v in optional.items() if v not in (None, [])})
+
+    runware = Runware(api_key=RUNWARE_API_KEY)
+    await runware.connect()
+    click.secho(f"Video prompt: {prompt}", fg="green")
+    videos = await _run_video(runware, IVideoInference(**request_params))
+    return [await _video_result(v, i, output_dir) for i, v in enumerate(videos or [])]
 
 
 @mcp.tool()
