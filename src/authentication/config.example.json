@@ -17,6 +17,13 @@
     "title": "ACCESS REQUIRED",
     "serviceName": "Jarvis"
   },
+  "oauth": {
+    "port": 3502,
+    "targetUrl": "http://localhost:3501",
+    "title": "OAUTH CALLBACK",
+    "serviceName": "OAuth",
+    "skipAuth": true
+  },
   "accessCodes": ["CODE1", "CODE2", "CODE3", "CODE4"],
   "cookieSecret": "your-secret-key-here",
   "cookieMaxAge": 86400000

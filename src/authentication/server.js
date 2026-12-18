@@ -515,6 +515,21 @@ app.use((req, res, next) => {
     return next();
   }
 
+  // Skip auth for services that don't need it (e.g., OAuth callbacks)
+  if (serviceConfig.skipAuth) {
+    // No authentication required - just proxy
+    const proxyOptions = {
+      target: serviceConfig.targetUrl,
+      changeOrigin: true,
+      ws: true,
+      onError: (err, req, res) => {
+        console.error("Proxy error:", err);
+        res.status(502).send("Service temporarily unavailable");
+      },
+    };
+    return createProxyMiddleware(proxyOptions)(req, res, next);
+  }
+
   // Check authentication
   if (!isAuthenticated(req)) {
     return res.send(loginPageHTML);
