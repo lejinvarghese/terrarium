@@ -264,3 +264,6 @@ data/profiles.json
 
 # One-time initialization script (delete after use)
 scripts/init_users.py
+
+# Auth proxy config holds access codes and the cookie secret; copy config.example.json
+src/authentication/config.json
