@@ -24,6 +24,7 @@ show_help() {
     echo "  attach <service>         - Attach to a specific service session"
     echo "  status                   - Check which services are running"
     echo "  setup                    - Configure Cloudflare named tunnel with custom domain"
+    echo "  spawn <name> <arch> <int> - Quickly spawn a new incubator agent using local AI"
     echo "  reachy <subcommand>      - Talk through Reachy (say <text>, emote <name>, status)"
     echo "  landscapes <subcommand>  - Manage landscapes (list, status)"
     echo "  meanwhile                - Launch Matrix-style terminal screensaver with live news"
@@ -68,6 +69,10 @@ case "$1" in
         ;;
     setup)
         "$COMMANDS_DIR/setup.sh"
+        ;;
+    spawn)
+        shift
+        "$COMMANDS_DIR/spawn.sh" "$@"
         ;;
     reachy)
         shift
