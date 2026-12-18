@@ -283,6 +283,20 @@ class ClaudeEngine:
             click.secho(f"⚠️  Failed to parse JSON output: {e}", fg="yellow")
             return output, session_id or "unknown", {}
 
+    @staticmethod
+    def _failure_reason(stdout: bytes, stderr: bytes) -> str:
+        """Why the CLI failed: its stderr, else the error carried in its JSON result."""
+        if stderr.strip():
+            return stderr.decode()
+        try:
+            events = json.loads(stdout.decode())
+            for event in events if isinstance(events, list) else []:
+                if event.get("type") == "result" and event.get("result"):
+                    return str(event["result"])
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            pass
+        return "Unknown error"
+
     async def chat(
         self,
         message: str,
@@ -308,7 +322,7 @@ class ClaudeEngine:
             stdout, stderr, returncode = await self._execute_command(cmd)
 
             if returncode != 0:
-                error_msg = stderr.decode() if stderr else "Unknown error"
+                error_msg = self._failure_reason(stdout, stderr)
                 click.secho(
                     f"❌ Claude CLI failed with return code: {returncode}", fg="red", bold=True
                 )

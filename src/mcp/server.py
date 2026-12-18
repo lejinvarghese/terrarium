@@ -11,6 +11,7 @@ import click  # noqa: E402
 import httpx  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 from fastmcp import FastMCP  # noqa: E402
+from fastmcp.utilities.types import Image  # noqa: E402
 from recipe_scrapers import SCRAPERS, scrape_me  # noqa: E402
 from runware import IImageInference, IPromptEnhance, IVideoInference, Runware  # noqa: E402
 from runware.types import (
@@ -321,6 +322,21 @@ async def reachy_say(text: str, persona: str, emotion: str = None) -> dict:
         return await reachy.say(text, persona=persona, emotion=emotion)
     except reachy.ReachyError as e:
         return {"error": str(e)}
+
+
+@mcp.tool()
+async def reachy_look():
+    """See through the Reachy Mini robot's head camera
+
+    Returns a photo of what is in front of the robot right now. Use it when asked
+    what you can see, who is there, or to look at something being held up. It
+    shows a single moment, not video, and you cannot recognise people by name
+    unless they tell you who they are.
+    """
+    try:
+        return Image(data=await reachy.look(), format="jpeg")
+    except reachy.ReachyError as e:
+        return f"The robot camera is unavailable: {e}"
 
 
 @mcp.tool()

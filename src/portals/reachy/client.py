@@ -25,10 +25,10 @@ def _config() -> tuple[str, dict[str, str]]:
     return base_url, headers
 
 
-async def _post(path: str, payload: dict) -> dict:
+async def _post(path: str, payload: dict, timeout: float = 60) -> dict:
     base_url, headers = _config()
     try:
-        async with httpx.AsyncClient(timeout=60) as client:
+        async with httpx.AsyncClient(timeout=timeout) as client:
             response = await client.post(f"{base_url}{path}", json=payload, headers=headers)
         response.raise_for_status()
         return response.json()
@@ -75,6 +75,22 @@ async def say(
         "/say", {"text": spoken, "persona": persona, "emotion": emotion, "voice": voice}
     )
     return {**result, "spoken_text": spoken}
+
+
+async def listen(wait: float = 8.0, longest: float = 15.0, silence: float = 1.2) -> dict:
+    """Have the robot record one utterance. Returns {heard, pcm, sample_rate, seconds}."""
+    result = await _post(
+        "/listen",
+        {"wait_seconds": wait, "max_seconds": longest, "silence_seconds": silence},
+        timeout=wait + longest + 30,
+    )
+    return {**result, "pcm": base64.b64decode(result.pop("audio_b64"))}
+
+
+async def look(max_width: int = 960) -> bytes:
+    """A JPEG from the robot's head camera."""
+    result = await _post("/look", {"max_width": max_width}, timeout=30)
+    return base64.b64decode(result["image_b64"])
 
 
 async def emote(emotion: str) -> dict:

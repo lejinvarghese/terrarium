@@ -6,5 +6,5 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$PROJECT_ROOT" || exit 1
 
 PYTHONPATH="$PROJECT_ROOT" exec uv run --no-project --python 3.11 --quiet \
-    --with httpx --with python-dotenv --with click \
+    --with httpx --with python-dotenv --with click --with numpy --with faster-whisper \
     python -m src.portals.reachy.cli "$@"

@@ -9,6 +9,7 @@ import asyncio
 import base64
 import binascii
 import os
+import traceback
 from contextlib import asynccontextmanager
 
 import click
@@ -25,6 +26,7 @@ HOST = os.getenv("REACHY_BRIDGE_HOST", "127.0.0.1")
 PORT = int(os.getenv("REACHY_BRIDGE_PORT", "8770"))
 QUEUE_LIMIT = 20
 MAX_AUDIO_BYTES = 8_000_000
+SETTLE_SECONDS = 0.5  # let the speaker's last sound die away before recording
 
 robot = Robot()
 voice = LocalVoice()
@@ -44,6 +46,16 @@ class SayRequest(BaseModel):
         default=None, description="Installed Piper voice, e.g. en_US-joe-medium"
     )
     emotion: str | None = None
+
+
+class ListenRequest(BaseModel):
+    wait_seconds: float = Field(default=8.0, ge=1, le=30, description="Give up if no one speaks")
+    max_seconds: float = Field(default=15.0, ge=2, le=30, description="Longest single utterance")
+    silence_seconds: float = Field(default=1.2, ge=0.4, le=3, description="Pause that ends it")
+
+
+class LookRequest(BaseModel):
+    max_width: int = Field(default=960, ge=160, le=1280)
 
 
 class EmoteRequest(BaseModel):
@@ -82,6 +94,8 @@ async def _worker() -> None:
         except Exception as e:
             click.secho(f"🔥 Reachy job failed: {e}", fg="red")
         finally:
+            if job["kind"] != "emote":
+                robot.speech_pending -= 1
             queue.task_done()
 
 
@@ -106,6 +120,8 @@ def _enqueue(job: dict) -> int:
         queue.put_nowait(job)
     except asyncio.QueueFull as e:
         raise HTTPException(status_code=429, detail="Reachy is busy; queue is full") from e
+    if job["kind"] != "emote":
+        robot.speech_pending += 1
     return queue.qsize()
 
 
@@ -141,6 +157,41 @@ async def say(request: SayRequest) -> dict:
     )
     chosen = voice.voice_name(request.persona, request.voice)
     return {"status": "queued", "position": position, "voice": chosen}
+
+
+@app.post("/listen")
+async def listen(request: ListenRequest) -> dict:
+    """Record one utterance once he has finished speaking, so he never hears himself."""
+    if robot.speech_pending:
+        await queue.join()
+        await asyncio.sleep(SETTLE_SECONDS)  # let the room go quiet after he stops speaking
+    try:
+        pcm, seconds, interrupted = await run_blocking(
+            robot.listen, request.wait_seconds, request.max_seconds, request.silence_seconds
+        )
+    except Exception as e:
+        click.secho(f"🔥 listen failed: {type(e).__name__}: {e}", fg="red")
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500, detail=f"listen failed: {type(e).__name__}: {e}"
+        ) from e
+    return {
+        "heard": bool(pcm),
+        "interrupted": interrupted,
+        "audio_b64": base64.b64encode(pcm).decode(),
+        "sample_rate": robot.input_rate(),
+        "seconds": round(seconds, 2),
+    }
+
+
+@app.post("/look")
+async def look(request: LookRequest) -> dict:
+    """A photo from the head camera."""
+    try:
+        jpeg = await run_blocking(robot.look, request.max_width)
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    return {"image_b64": base64.b64encode(jpeg).decode(), "bytes": len(jpeg)}
 
 
 @app.post("/emote")

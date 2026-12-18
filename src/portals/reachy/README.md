@@ -15,15 +15,19 @@ MCP reachy_say  ──┘        │                          ├─► local_vo
 
 ### Terminal
 
-| Command                                    | What it does                                         |
-| ------------------------------------------ | ---------------------------------------------------- |
-| `dev reachy say "text"`                    | Speak the text (Casper's voice by default)           |
-| `dev reachy say -p cassia -e happy "text"` | Choose a persona's voice (`-p`) and a gesture (`-e`) |
-| `echo "text" \| dev reachy say -`          | Speak text read from stdin                           |
-| `dev reachy emote nod`                     | Gesture only                                         |
-| `dev reachy status`                        | Bridge reachable? Robot connected? Anything queued?  |
-| `dev up` / `dev down` / `dev status`       | Includes the `reachy` service (see below)            |
-| `dev attach reachy`                        | Watch the bridge health, printed every minute        |
+| Command                                    | What it does                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------ |
+| `dev reachy say "text"`                    | Speak the text (Casper's voice by default)                               |
+| `dev reachy say -p cassia -e happy "text"` | Choose a persona's voice (`-p`) and a gesture (`-e`)                     |
+| `echo "text" \| dev reachy say -`          | Speak text read from stdin                                               |
+| `dev reachy emote nod`                     | Gesture only                                                             |
+| `dev reachy look`                          | Take a photo with the head camera (`--save path.jpg`)                    |
+| `dev reachy listen`                        | Listen once and print what was said (`--debug` shows Whisper confidence) |
+| `dev reachy converse`                      | Talk with an agent until Ctrl+C or "stop listening" (`-p cassia`)        |
+| `dev reachy converse --wake`               | Respond only after hearing the agent's name (`--wake-word` to change)    |
+| `dev reachy status`                        | Bridge reachable? Robot connected? Anything queued?                      |
+| `dev up` / `dev down` / `dev status`       | Includes the `reachy` service (see below)                                |
+| `dev attach reachy`                        | Watch the bridge health, printed every minute                            |
 
 Gestures: `happy`, `curious`, `nod`, `shake`, `listening`, `idle`.
 
@@ -43,6 +47,7 @@ Only the household chat IDs can use these (`TELEGRAM_CHAT_ID`, `DANIELLE_TELEGRA
 
 - `reachy_say(text, persona, emotion?)`: speak aloud. Keep it to a few plain sentences.
 - `reachy_emote(emotion)`: gesture without speaking.
+- `reachy_look()`: returns a photo from the head camera. One moment, not video.
 
 Cassia and Casper have both tools and a short usage note in their prompts. To give another agent a
 voice, add `mcp__terrarium__reachy_say` and `mcp__terrarium__reachy_emote` to its `tools:` line in
@@ -119,16 +124,42 @@ in that state accepts movement commands and ignores them.
 
 All endpoints require `Authorization: Bearer <token>`.
 
-| Endpoint      | Body                                  | Notes                                          |
-| ------------- | ------------------------------------- | ---------------------------------------------- |
-| `POST /say`   | `{text, persona?, emotion?}`          | Synthesized on the robot with Piper            |
-| `POST /play`  | `{audio_b64, sample_rate?, emotion?}` | 16-bit mono PCM, base64; used for cloud voices |
-| `POST /emote` | `{emotion}`                           |                                                |
-| `GET /health` |                                       | `{robot_connected, dry_run, queued}`           |
+| Endpoint       | Body                                              | Notes                                          |
+| -------------- | ------------------------------------------------- | ---------------------------------------------- |
+| `POST /say`    | `{text, persona?, emotion?}`                      | Synthesized on the robot with Piper            |
+| `POST /play`   | `{audio_b64, sample_rate?, emotion?}`             | 16-bit mono PCM, base64; used for cloud voices |
+| `POST /emote`  | `{emotion}`                                       |                                                |
+| `POST /look`   | `{max_width?}`                                    | `{image_b64}`: JPEG from the head camera       |
+| `POST /listen` | `{wait_seconds?, max_seconds?, silence_seconds?}` | Records one utterance (after speech ends)      |
+| `GET /health`  |                                                   | `{robot_connected, dry_run, queued}`           |
 
 Requests are queued (up to 20) and played one at a time.
 
+## Conversation, wake word and sight
+
+`dev reachy converse` runs on this machine: the robot records an utterance (voice-activity detection on the
+robot), the PC transcribes it with faster-whisper (`small.en`, CPU), the agent answers through the `claude`
+command, and Reachy speaks the reply. Say "stop listening" or press Ctrl+C to end it.
+
+- **Wake word** (`--wake`): utterances not addressed to the agent are ignored. The name is matched
+  loosely (Whisper may spell "Cassia" as "Kasia"). After an answer, you can keep talking without the name
+  for 25 seconds. This transcribes every utterance rather than running a dedicated wake-word model, so
+  it costs some CPU and any speech in the room is processed on this machine (nothing leaves it).
+- **Always listening**: the microphone is read by its own task, so speech heard while the agent is
+  thinking or an earlier recording is being transcribed is queued, not lost. The only time he does not
+  listen is while he is speaking (no echo cancellation), and queued speech cuts any listen short.
+  Recordings that pile up unaddressed are skipped after 10 seconds. The terminal prints how long each
+  transcription took.
+- **Sight**: the agent calls `reachy_look` when it needs the camera; frames are not captured otherwise.
+- Speech-to-text settings: `REACHY_STT_MODEL`, `REACHY_STT_DEVICE`, `REACHY_STT_COMPUTE`, `REACHY_STT_LANGUAGE`.
+- Replies take roughly 5 to 15 seconds because each turn is a `claude` call; a short spoken filler covers it.
+
+| Symptom                                    | Check                                                                                                                   |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| "Sorry, I had trouble thinking about that" | The agent call failed; the terminal shows why. A stale `ANTHROPIC_MODEL` in your shell profile gives a 404 model error. |
+| Nothing transcribed                        | `dev reachy listen --debug --save /tmp/heard.wav` and play the file back.                                               |
+
 ## Not built yet
 
-The robot cannot hear. There is no wake word, microphone listening, or always-on observer mode; Reachy
-only speaks when Terrarium sends him something.
+No dedicated wake-word model, no always-on observer mode (watching the room unprompted), and no
+Telegram `/reachy listen`.
