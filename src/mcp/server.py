@@ -22,6 +22,7 @@ from telegram import Bot  # noqa: E402
 from src.engine import memory_store, user_db  # noqa: E402
 from src.mcp.goodreads_scraper import GoodreadsScraper  # noqa: E402
 from src.mcp.letterboxd_scraper import LetterboxdScraper  # noqa: E402
+from src.portals.reachy import client as reachy  # noqa: E402
 
 load_dotenv()
 
@@ -300,6 +301,39 @@ async def send_telegram_message(
         return f"Message sent successfully to chat {target_chat_id}"
     except Exception as e:
         return f"Error sending message: {str(e)}"
+
+
+@mcp.tool()
+async def reachy_say(text: str, persona: str, emotion: str = None) -> dict:
+    """Speak aloud through the Reachy Mini robot in the room
+
+    Use this when something should be heard in person: a morning briefing, a
+    timer, a reminder, a greeting. Keep it short and conversational - it is read
+    aloud, so avoid lists, links and markdown. Speech is queued and played in
+    order, so this returns as soon as it is accepted.
+
+    Args:
+        text: What to say (plain spoken language, under ~500 characters)
+        persona: Your agent name - selects your voice
+        emotion: Optional gesture while speaking (happy, curious, nod, shake, listening)
+    """
+    try:
+        return await reachy.say(text, persona=persona, emotion=emotion)
+    except reachy.ReachyError as e:
+        return {"error": str(e)}
+
+
+@mcp.tool()
+async def reachy_emote(emotion: str) -> dict:
+    """Make the Reachy Mini robot perform a gesture without speaking
+
+    Args:
+        emotion: One of happy, curious, nod, shake, listening, idle
+    """
+    try:
+        return await reachy.emote(emotion)
+    except reachy.ReachyError as e:
+        return {"error": str(e)}
 
 
 @mcp.tool()

@@ -12,7 +12,10 @@ from dotenv import load_dotenv
 from src.engine import memory_store
 from src.portals.core.claude_engine import ClaudeEngine
 from src.portals.core.session_manager import SessionManager
+from src.portals.reachy import client as reachy
 from telegram import (
+    BotCommand,
+    BotCommandScopeChat,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     InlineQueryResultArticle,
@@ -45,6 +48,18 @@ INCUBATOR_AGENTS = {
     "atlas": "A001",
     "aria": "A002",
     "aris": "A003",
+}
+
+# Household members allowed to use Reachy; defaults to the configured chat IDs
+REACHY_ALLOWED_USER_IDS = {
+    uid.strip()
+    for uid in os.getenv(
+        "REACHY_ALLOWED_USER_IDS",
+        ",".join(
+            filter(None, [os.getenv("TELEGRAM_CHAT_ID"), os.getenv("DANIELLE_TELEGRAM_CHAT_ID")])
+        ),
+    ).split(",")
+    if uid.strip()
 }
 
 filterwarnings("ignore")
@@ -133,6 +148,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 /status - 📊 View your current state
 /memories - 🧠 Show stored memories
 /compact - 🗜️ Summarize and restart conversation
+/reachy - 🤖 Speak through Reachy (on/off/say/status)
 
 **Bot Switching:**
 Use @botname to switch bots and send a message (e.g., @sage what's new in AI research?)
@@ -387,6 +403,65 @@ async def compact_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     except Exception as e:
         await update.message.reply_text(f"❌ Error compacting: {e}")
         click.secho(f"❌ Compact error: {e}", fg="red")
+
+
+async def _reachy_status(update: Update, speakers: set[int]) -> None:
+    try:
+        info = await reachy.health()
+    except reachy.ReachyError as e:
+        await update.message.reply_text(f"❌ {e}")
+        return
+    mode = "on" if update.effective_user.id in speakers else "off"
+    hardware = "dry-run" if info["dry_run"] else "connected"
+    await update.message.reply_text(
+        f"🤖 Reachy bridge up ({hardware}), {info['queued']} queued. Voice mode: {mode}."
+    )
+
+
+async def _reachy_say(update: Update, context: ContextTypes.DEFAULT_TYPE, text: str) -> None:
+    persona = context.user_data.get("bot") or "casper"
+    try:
+        await reachy.say(text, persona=persona)
+        await update.message.reply_text("🔊 Sent to Reachy.")
+    except reachy.ReachyError as e:
+        await update.message.reply_text(f"❌ {e}")
+
+
+async def reachy_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handle /reachy: voice mode for replies, or say something aloud once."""
+    user = update.effective_user
+    if str(user.id) not in REACHY_ALLOWED_USER_IDS:
+        await update.message.reply_text("🔒 Reachy isn't available to this account.")
+        return
+
+    speakers: set[int] = context.bot_data.setdefault("reachy_speakers", set())
+    args = context.args or []
+    action = args[0].lower() if args else "status"
+
+    if action == "on":
+        speakers.add(user.id)
+        await update.message.reply_text("🤖 Voice mode on - I'll speak replies through Reachy.")
+    elif action == "off":
+        speakers.discard(user.id)
+        await update.message.reply_text("🔇 Voice mode off.")
+    elif action == "say" and len(args) > 1:
+        await _reachy_say(update, context, " ".join(args[1:]))
+    elif action == "status":
+        await _reachy_status(update, speakers)
+    else:
+        await update.message.reply_text("Usage: /reachy on | off | status | say <text>")
+
+
+async def _speak_reply(
+    context: ContextTypes.DEFAULT_TYPE, user_id: int, response: str, bot
+) -> None:
+    """Speak a reply through Reachy if the user has voice mode on. Never raises."""
+    if user_id not in context.bot_data.get("reachy_speakers", set()):
+        return
+    try:
+        await reachy.say(response, persona=bot or "casper")
+    except reachy.ReachyError as e:
+        click.secho(f"⚠️  Reachy skipped: {e}", fg="yellow")
 
 
 async def bot_selection_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -710,6 +785,7 @@ async def chat_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                 session_manager.update_session_metadata(user.id, bot, cost=metadata["cost"])
 
         await send_message_in_chunks(update, response)
+        await _speak_reply(context, user.id, response, bot)
         click.secho(f"✅ Response sent to {user.id} (length: {len(response)})", fg="green")
 
     except TimeoutError:
@@ -728,6 +804,29 @@ async def chat_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 # ============================================================================
 
 
+BOT_COMMANDS = [
+    BotCommand("start", "Enter the terrarium"),
+    BotCommand("help", "Show help"),
+    BotCommand("bot", "Connect with a bot"),
+    BotCommand("bots", "List all bots"),
+    BotCommand("clear", "Start a fresh conversation"),
+    BotCommand("status", "View your current state"),
+    BotCommand("memories", "Show stored memories"),
+    BotCommand("compact", "Summarize and restart conversation"),
+]
+REACHY_COMMAND = BotCommand("reachy", "Speak through Reachy (on/off/say/status)")
+
+
+async def publish_commands(application: Application) -> None:
+    """Fill Telegram's "/" menu; /reachy is listed only for household members."""
+    await application.bot.set_my_commands(BOT_COMMANDS)
+    for user_id in REACHY_ALLOWED_USER_IDS:
+        if user_id.lstrip("-").isdigit():
+            await application.bot.set_my_commands(
+                [*BOT_COMMANDS, REACHY_COMMAND], scope=BotCommandScopeChat(int(user_id))
+            )
+
+
 def main() -> None:
     """Run the bot."""
     click.secho("🤖 Starting telegram bot.", fg="bright_magenta", bold=True)
@@ -738,7 +837,7 @@ def main() -> None:
     memory = memory_store  # Qdrant directly; no LLM in the write path
 
     # Build application
-    application = Application.builder().token(TELEGRAM_TOKEN).build()
+    application = Application.builder().token(TELEGRAM_TOKEN).post_init(publish_commands).build()
 
     # Store in bot_data
     application.bot_data["claude_engine"] = claude_engine
@@ -754,6 +853,7 @@ def main() -> None:
     application.add_handler(CommandHandler("status", status_command))
     application.add_handler(CommandHandler("memories", memories_command))
     application.add_handler(CommandHandler("compact", compact_command))
+    application.add_handler(CommandHandler("reachy", reachy_command))
 
     # Add callback query handler for inline keyboard buttons
     application.add_handler(CallbackQueryHandler(bot_selection_callback))
