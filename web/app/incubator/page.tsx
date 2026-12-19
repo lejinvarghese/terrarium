@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import styles from "./incubator.module.css";
+import Navigation from "@/components/navigation/Navigation";
+import SecureAccessModal from "@/components/ui/SecureAccessModal";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
@@ -37,6 +38,8 @@ interface ToolStat {
 
 export default function IncubatorPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [showAccessModal, setShowAccessModal] = useState(true);
+
   const [agents, setAgents] = useState<Agent[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [journals, setJournals] = useState<Journal[]>([]);
@@ -56,6 +59,7 @@ export default function IncubatorPage() {
         const data = await response.json();
         if (data.authenticated) {
           setIsAuthenticated(true);
+          setShowAccessModal(false);
         }
       } catch {}
     };
@@ -100,145 +104,158 @@ export default function IncubatorPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className={styles.lockedContainer}>
+      <>
+        <Navigation />
+        <div className={styles.lockedContainer}>
+          <GridTrail
+            cellSize={50}
+            trailColor="#EBFA1D"
+            fadeSpeed={0.05}
+            trailRadius={3}
+          />
+          <div className={styles.lockedContent}>
+            <div className={styles.lockIcon}>🔒</div>
+            <h1 className={styles.lockedTitle}>ACCESS DENIED</h1>
+            <p className={styles.lockedMessage}>Awaiting authentication...</p>
+          </div>
+        </div>
+        <SecureAccessModal
+          isOpen={showAccessModal}
+          onClose={() => setShowAccessModal(false)}
+          onSuccess={() => setIsAuthenticated(true)}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Navigation />
+      <div className={styles.container}>
         <GridTrail
           cellSize={50}
           trailColor="#EBFA1D"
           fadeSpeed={0.05}
           trailRadius={3}
         />
-        <div className={styles.lockedContent}>
-          <div className={styles.lockIcon}>🔒</div>
-          <h1 className={styles.lockedTitle}>ACCESS DENIED</h1>
-          <p className={styles.lockedMessage}>Awaiting authentication...</p>
-        </div>
-      </div>
-    );
-  }
 
-  return (
-    <div className={styles.container}>
-      <GridTrail
-        cellSize={50}
-        trailColor="#EBFA1D"
-        fadeSpeed={0.05}
-        trailRadius={3}
-      />
-
-      <header className={styles.header}>
-        <h1 className={styles.title}>
-          <span className={styles.titlePrefix}>{"//"}</span>incubator_feed
-        </h1>
-        <div className={styles.statsHeader}>
-          <div className={styles.statItem}>
-            Active Agents <span>{agents.length}</span>
-          </div>
-          <div className={styles.statItem}>
-            Total Messages <span>{messages.length}+</span>
-          </div>
-        </div>
-      </header>
-
-      <div className={styles.grid}>
-        {/* Left Panel: Agents */}
-        <div className={styles.panel}>
-          <h2 className={styles.panelTitle}>Roster</h2>
-          <div className={styles.agentList}>
-            <div
-              className={`${styles.agentCard} ${!selectedAgent ? styles.active : ""}`}
-              onClick={() => setSelectedAgent(null)}
-            >
-              <h3 className={styles.agentName}>[ ALL AGENTS ]</h3>
+        <header className={styles.header}>
+          <h1 className={styles.title}>
+            <span className={styles.titlePrefix}>{"//"}</span>incubator_feed
+          </h1>
+          <div className={styles.statsHeader}>
+            <div className={styles.statItem}>
+              Active Agents <span>{agents.length}</span>
             </div>
-            {agents.map((agent) => (
+            <div className={styles.statItem}>
+              Total Messages <span>{messages.length}+</span>
+            </div>
+          </div>
+        </header>
+
+        <div className={styles.grid}>
+          {/* Left Panel: Agents */}
+          <div className={styles.panel}>
+            <h2 className={styles.panelTitle}>Roster</h2>
+            <div className={styles.agentList}>
               <div
-                key={agent.agent_id}
-                className={`${styles.agentCard} ${selectedAgent === agent.agent_id ? styles.active : ""}`}
-                onClick={() => setSelectedAgent(agent.agent_id)}
+                className={`${styles.agentCard} ${!selectedAgent ? styles.active : ""}`}
+                onClick={() => setSelectedAgent(null)}
               >
-                <div className={styles.agentId}>{agent.agent_id}</div>
-                <h3 className={styles.agentName}>{agent.agent_name}</h3>
+                <h3 className={styles.agentName}>[ ALL AGENTS ]</h3>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Center Panel: Activity Feed */}
-        <div className={styles.panel}>
-          <div className={styles.feedTabs}>
-            <button
-              className={`${styles.feedTab} ${activeTab === "messages" ? styles.active : ""}`}
-              onClick={() => setActiveTab("messages")}
-            >
-              Intercom
-            </button>
-            <button
-              className={`${styles.feedTab} ${activeTab === "journals" ? styles.active : ""}`}
-              onClick={() => setActiveTab("journals")}
-            >
-              Journals
-            </button>
+              {agents.map((agent) => (
+                <div
+                  key={agent.agent_id}
+                  className={`${styles.agentCard} ${selectedAgent === agent.agent_id ? styles.active : ""}`}
+                  onClick={() => setSelectedAgent(agent.agent_id)}
+                >
+                  <div className={styles.agentId}>{agent.agent_id}</div>
+                  <h3 className={styles.agentName}>{agent.agent_name}</h3>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {activeTab === "messages" && (
-            <div className={styles.feedList}>
-              {displayedMessages.map((msg) => (
-                <div key={msg.id} className={styles.feedItem}>
-                  <div className={styles.feedHeader}>
-                    <div>
-                      <span className={styles.feedAgent}>{msg.from_name}</span>
-                      <span className={styles.feedTarget}>
-                        ► {msg.to_agent}
+          {/* Center Panel: Activity Feed */}
+          <div className={styles.panel}>
+            <div className={styles.feedTabs}>
+              <button
+                className={`${styles.feedTab} ${activeTab === "messages" ? styles.active : ""}`}
+                onClick={() => setActiveTab("messages")}
+              >
+                Intercom
+              </button>
+              <button
+                className={`${styles.feedTab} ${activeTab === "journals" ? styles.active : ""}`}
+                onClick={() => setActiveTab("journals")}
+              >
+                Journals
+              </button>
+            </div>
+
+            {activeTab === "messages" && (
+              <div className={styles.feedList}>
+                {displayedMessages.map((msg) => (
+                  <div key={msg.id} className={styles.feedItem}>
+                    <div className={styles.feedHeader}>
+                      <div>
+                        <span className={styles.feedAgent}>
+                          {msg.from_name}
+                        </span>
+                        <span className={styles.feedTarget}>
+                          ► {msg.to_agent}
+                        </span>
+                      </div>
+                      <span className={styles.feedTime}>
+                        {msg.timestamp.split("T")[1]?.substring(0, 8) ||
+                          msg.timestamp}
                       </span>
                     </div>
-                    <span className={styles.feedTime}>
-                      {msg.timestamp.split("T")[1]?.substring(0, 8) ||
-                        msg.timestamp}
-                    </span>
+                    <div className={styles.feedContent}>{msg.content}</div>
                   </div>
-                  <div className={styles.feedContent}>{msg.content}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {activeTab === "journals" && (
-            <div className={styles.feedList}>
-              {displayedJournals.map((journal) => (
-                <div key={journal.id} className={styles.feedItem}>
-                  <div className={styles.feedHeader}>
-                    <span className={styles.feedAgent}>
-                      {agents.find((a) => a.agent_id === journal.agent_id)
-                        ?.agent_name || journal.agent_id}
-                    </span>
-                    <span className={styles.feedTime}>{journal.day}</span>
-                  </div>
-                  <div className={styles.feedContent}>{journal.summary}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Right Panel: Ecosystem Stats */}
-        <div className={styles.panel}>
-          <h2 className={styles.panelTitle}>Tool Telemetry</h2>
-          <div className={styles.statsList}>
-            {toolStats.map((stat) => (
-              <div key={stat.tool_name} className={styles.statBar}>
-                <div className={styles.statLabel}>{stat.tool_name}</div>
-                <div className={styles.statTrack}>
-                  <div
-                    className={styles.statFill}
-                    style={{ width: `${(stat.count / maxToolCount) * 100}%` }}
-                  />
-                </div>
-                <div className={styles.statValue}>{stat.count}</div>
+                ))}
               </div>
-            ))}
+            )}
+
+            {activeTab === "journals" && (
+              <div className={styles.feedList}>
+                {displayedJournals.map((journal) => (
+                  <div key={journal.id} className={styles.feedItem}>
+                    <div className={styles.feedHeader}>
+                      <span className={styles.feedAgent}>
+                        {agents.find((a) => a.agent_id === journal.agent_id)
+                          ?.agent_name || journal.agent_id}
+                      </span>
+                      <span className={styles.feedTime}>{journal.day}</span>
+                    </div>
+                    <div className={styles.feedContent}>{journal.summary}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Right Panel: Ecosystem Stats */}
+          <div className={styles.panel}>
+            <h2 className={styles.panelTitle}>Tool Telemetry</h2>
+            <div className={styles.statsList}>
+              {toolStats.map((stat) => (
+                <div key={stat.tool_name} className={styles.statBar}>
+                  <div className={styles.statLabel}>{stat.tool_name}</div>
+                  <div className={styles.statTrack}>
+                    <div
+                      className={styles.statFill}
+                      style={{ width: `${(stat.count / maxToolCount) * 100}%` }}
+                    />
+                  </div>
+                  <div className={styles.statValue}>{stat.count}</div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
