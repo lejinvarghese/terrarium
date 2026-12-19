@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { NODE_COLORS } from "./NetworkGraph";
 import styles from "./WorldMap.module.css";
 
@@ -92,6 +92,10 @@ const corner = (cx: number, cy: number, i: number, s = SIZE) => {
 const hexPoints = (cx: number, cy: number, s = SIZE) =>
   Array.from({ length: 6 }, (_, i) => corner(cx, cy, i, s).join(",")).join(" ");
 const key = (q: number, r: number) => `${q},${r}`;
+const short = (name: string) => {
+  const t = name.toUpperCase();
+  return t.length > 13 ? `${t.slice(0, 12)}…` : t;
+};
 
 export default function WorldMap({
   agents,
@@ -106,6 +110,10 @@ export default function WorldMap({
   const [districts, setDistricts] = useState<District[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [hover, setHover] = useState<Cell | null>(null);
+  const [mouse, setMouse] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState({ k: 1, cx: 0.5, cy: 0.5 }); // cx, cy: view centre as fractions of the map
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [wide, setWide] = useState(false);
 
   useEffect(() => {
@@ -172,7 +180,72 @@ export default function WorldMap({
       h: Math.max(...ys) + pad - y,
     };
   }, [cells]);
-  const view = `${box.x} ${box.y} ${box.w} ${box.h}`;
+  const vw = box.w / zoom.k;
+  const vh = box.h / zoom.k;
+  const vx = box.x + zoom.cx * box.w - vw / 2;
+  const vy = box.y + zoom.cy * box.h - vh / 2;
+  const view = `${vx} ${vy} ${vw} ${vh}`;
+
+  const clampC = (c: number, k: number) => {
+    const half = 0.5 / k;
+    return Math.min(Math.max(c, half), 1 - half);
+  };
+
+  // Wheel zoom about the cursor. Registered natively so the page does not scroll with it.
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const fx = (e.clientX - rect.left) / rect.width;
+      const fy = (e.clientY - rect.top) / rect.height;
+      setZoom((z) => {
+        const k = Math.min(10, Math.max(1, z.k * Math.exp(-e.deltaY * 0.0018)));
+        // keep the map point under the cursor where it is
+        const px = z.cx + (fx - 0.5) / z.k;
+        const py = z.cy + (fy - 0.5) / z.k;
+        return {
+          k,
+          cx: clampC(px - (fx - 0.5) / k, k),
+          cy: clampC(py - (fy - 0.5) / k, k),
+        };
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [cells.length]);
+
+  const nudge = (factor: number) =>
+    setZoom((z) => {
+      const k = Math.min(10, Math.max(1, z.k * factor));
+      return { k, cx: clampC(z.cx, k), cy: clampC(z.cy, k) };
+    });
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    drag.current = { x: e.clientX, y: e.clientY, moved: false };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    setMouse({ x: e.clientX, y: e.clientY });
+    const d = drag.current;
+    const el = svgRef.current;
+    if (!d || !el || zoom.k === 1) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
+    if (!d.moved) return;
+    const rect = el.getBoundingClientRect();
+    d.x = e.clientX;
+    d.y = e.clientY;
+    setZoom((z) => ({
+      ...z,
+      cx: clampC(z.cx - dx / rect.width / z.k, z.k),
+      cy: clampC(z.cy - dy / rect.height / z.k, z.k),
+    }));
+  };
+  const onPointerUp = () => {
+    window.setTimeout(() => (drag.current = null), 0);
+  };
 
   const borders = useMemo(() => {
     const lines: string[] = [];
@@ -227,24 +300,33 @@ export default function WorldMap({
   };
 
   const shown = hover;
-  const hoverPos = shown ? centre(shown.q, shown.r) : null;
-  const cardStyle = hoverPos
-    ? (() => {
-        const fx = (hoverPos.x - box.x) / box.w;
-        const fy = (hoverPos.y - box.y) / box.h;
-        const top = `${Math.min(Math.max(fy * 100 - 12, 0), 48)}%`;
-        return fx > 0.5
-          ? { top, left: `${Math.max(fx * 100 - 38, 2)}%`, right: "auto" }
-          : { top, left: `${fx * 100 + 14}%`, right: "auto" };
-      })()
-    : undefined;
-
+  const below = mouse.y < window.innerHeight * 0.55;
+  const cardStyle = {
+    left: Math.max(8, Math.min(mouse.x + 18, window.innerWidth - 330)),
+    ...(below
+      ? { top: mouse.y + 14 }
+      : { bottom: window.innerHeight - mouse.y + 14 }),
+  };
   return (
     <div className={`${styles.root} ${wide ? styles.wide : ""}`}>
       <div className={styles.bar}>
         <span className={styles.stat}>
           {builtCount} / {cells.length} CELLS BUILT
           {risingCount > 0 ? ` · ${risingCount} RISING` : ""}
+        </span>
+        <span className={styles.zoomBtns}>
+          <button className={styles.btn} onClick={() => nudge(1 / 1.6)}>
+            −
+          </button>
+          <button className={styles.btn} onClick={() => nudge(1.6)}>
+            +
+          </button>
+          <button
+            className={styles.btn}
+            onClick={() => setZoom({ k: 1, cx: 0.5, cy: 0.5 })}
+          >
+            RESET
+          </button>
         </span>
         <button className={styles.btn} onClick={() => setWide(!wide)}>
           {wide ? "CLOSE" : "EXPAND"}
@@ -253,10 +335,15 @@ export default function WorldMap({
 
       <div className={styles.stage}>
         <svg
+          ref={svgRef}
           viewBox={view}
-          className={styles.svg}
+          className={`${styles.svg} ${zoom.k > 1 ? styles.grab : ""}`}
           role="img"
           aria-label="Landscape map"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerLeave={onPointerUp}
         >
           <defs>
             {cells
@@ -284,7 +371,7 @@ export default function WorldMap({
                 } ${!wild && c.name && ["Intercom", "Journals", "Quarks"].includes(c.name) ? styles.link : ""}`}
                 onMouseEnter={() => setHover(c)}
                 onMouseLeave={() => setHover(null)}
-                onClick={() => open(c)}
+                onClick={() => !drag.current?.moved && open(c)}
               >
                 <polygon
                   points={hexPoints(x, y, SIZE - 1.5)}
@@ -321,15 +408,16 @@ export default function WorldMap({
                 )}
                 {!wild && (
                   <>
-                    <rect
-                      x={x - SIZE * 0.78}
-                      y={y + SIZE * 0.4}
-                      width={SIZE * 1.56}
-                      height={SIZE * 0.34}
-                      className={styles.plate}
-                    />
-                    <text x={x} y={y + SIZE * 0.64} className={styles.label}>
-                      {(c.name || "").toUpperCase()}
+                    <text
+                      x={x}
+                      y={y + SIZE * 0.62}
+                      className={styles.label}
+                      style={{
+                        fontSize: 6.4 / Math.sqrt(zoom.k),
+                        strokeWidth: 2.4 / Math.sqrt(zoom.k),
+                      }}
+                    >
+                      {short(c.name || "")}
                     </text>
                   </>
                 )}
@@ -356,25 +444,27 @@ export default function WorldMap({
             <path key={l.id} d={l.d} className={styles.flow} />
           ))}
         </svg>
+      </div>
 
-        {shown && hoverPos && shown.status !== "wild" && (
-          <div className={styles.card} style={cardStyle}>
-            {shown.image && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={shown.image} alt="" className={styles.cardImg} />
-            )}
-            <div className={styles.cardBody}>
+      {shown && (
+        <div className={styles.card} style={cardStyle}>
+          {shown.status !== "wild" ? (
+            <>
+              {shown.image && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={shown.image} alt="" className={styles.cardImg} />
+              )}
               <div
                 className={styles.cardName}
                 style={{
-                  color: (shown.kind && KINDS[shown.kind]?.color) || "#fff",
+                  color: (shown.kind && KINDS[shown.kind]?.color) || "#ebfa1d",
                 }}
               >
                 {shown.name}
               </div>
               <div className={styles.cardMeta}>
                 {shown.kind} · {districtName(shown.district)}
-                {shown.status === "rising" ? " · RISING" : ""}
+                {shown.status === "rising" ? " · rising" : ""}
               </div>
               <div className={styles.cardText}>{shown.purpose}</div>
               {shown.blurb && (
@@ -390,35 +480,31 @@ export default function WorldMap({
                         ● {agentName(f)}
                       </span>
                     ))
-                  : "FOUNDING CELL"}
+                  : "founding cell"}
                 {shown.founded && shown.founded !== "origin"
                   ? ` · ${shown.founded}`
                   : ""}
               </div>
-            </div>
-          </div>
-        )}
-        {shown && shown.status === "wild" && (
-          <div
-            className={`${styles.card} ${styles.cardSmall}`}
-            style={cardStyle}
-          >
-            <div className={styles.cardName}>
-              {frontier.has(key(shown.q, shown.r))
-                ? "OPEN GROUND"
-                : "UNCLAIMED"}
-            </div>
-            <div className={styles.cardMeta}>
-              {districtName(shown.district)}
-            </div>
-            <div className={styles.cardDim}>
-              {frontier.has(key(shown.q, shown.r))
-                ? "Next to settled cells. The synths can vote to build here."
-                : "Out of reach until its neighbours are built."}
-            </div>
-          </div>
-        )}
-      </div>
+            </>
+          ) : (
+            <>
+              <div className={styles.cardName} style={{ color: "#ebfa1d" }}>
+                {frontier.has(key(shown.q, shown.r))
+                  ? "Open ground"
+                  : "Unclaimed"}
+              </div>
+              <div className={styles.cardMeta}>
+                {districtName(shown.district)}
+              </div>
+              <div className={styles.cardText}>
+                {frontier.has(key(shown.q, shown.r))
+                  ? "Next to settled cells. The synths can vote to build here."
+                  : "Out of reach until its neighbours are built."}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <div className={styles.motions}>
         <div className={styles.motionsTitle}>COUNCIL MOTIONS</div>
