@@ -6,12 +6,16 @@ import Database from "better-sqlite3";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  console.log("[incubator/data] Request received");
   if (!isAuthenticated(request)) {
+    console.log("[incubator/data] Not authenticated");
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
   try {
+    console.log("[incubator/data] Connecting to DB...");
     const dbPath = join(process.cwd(), "..", "data", "incubator_lean.db");
     const db = new Database(dbPath, { readonly: true });
+    console.log("[incubator/data] Connected to DB", dbPath);
 
     // Agents
     const agents = db.prepare(`
@@ -19,6 +23,7 @@ export async function GET(request: NextRequest) {
       FROM episodes
       ORDER BY agent_id
     `).all();
+    console.log("[incubator/data] Agents loaded:", agents.length);
 
     // Messages
     const messages = db.prepare(`
@@ -30,7 +35,7 @@ export async function GET(request: NextRequest) {
 
     // Journals
     const journals = db.prepare(`
-      SELECT id, agent_id, day, summary
+      SELECT agent_id, day, summary
       FROM journal
       ORDER BY day DESC, id DESC
       LIMIT 50
@@ -46,6 +51,7 @@ export async function GET(request: NextRequest) {
     `).all();
 
     db.close();
+    console.log("[incubator/data] Returning success");
 
     return NextResponse.json({
       agents,

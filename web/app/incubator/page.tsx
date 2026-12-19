@@ -25,7 +25,6 @@ interface Message {
 }
 
 interface Journal {
-  id: number;
   agent_id: string;
   day: string;
   summary: string;
@@ -221,7 +220,10 @@ export default function IncubatorPage() {
             {activeTab === "journals" && (
               <div className={styles.feedList}>
                 {displayedJournals.map((journal) => (
-                  <div key={journal.id} className={styles.feedItem}>
+                  <div
+                    key={`${journal.agent_id}-${journal.day}`}
+                    className={styles.feedItem}
+                  >
                     <div className={styles.feedHeader}>
                       <span className={styles.feedAgent}>
                         {agents.find((a) => a.agent_id === journal.agent_id)

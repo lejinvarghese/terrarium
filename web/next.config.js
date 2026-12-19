@@ -6,6 +6,7 @@ const nextConfig = {
   },
   experimental: {
     optimizePackageImports: ["@arwes/react"],
+    serverComponentsExternalPackages: ["better-sqlite3"],
   },
   // Allow Cloudflare tunnel domain in development
   async headers() {
