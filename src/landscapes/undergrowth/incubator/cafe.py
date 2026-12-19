@@ -171,7 +171,9 @@ def _similar(a: str, b: str) -> bool:
 _STOP = set(
     "that this with have your about their there which would could should what when "
     "where while these those them they from into just like more some than then very "
-    "also been being does doing how can and the for are but not you our its it's".split()
+    "also been being does doing how can and the for are but not you our its it's "
+    "without within through between because really other another think thinking "
+    "something anything maybe still every itself might".split()
 )
 
 
@@ -500,8 +502,9 @@ class Cafe:
         """Who a line is for. An unaddressed reply answers the last speaker, to keep the thread."""
         if move["to"].lower() in self.by_name:
             return move["to"]
-        posts = self.store.posts(self.sid, max(0, self._last_seq() - 3), table_id=table_id)
-        prev = [p for p in posts if p["kind"] == "say" and p["agent_id"] != agent]
+        # Look back within this scene: other scenes keep talking in between, so a window
+        # over the whole evening would lose the line this one is answering.
+        prev = [p for p in self._recent_in(table_id, 20) if p["agent_id"] != agent]
         return self.name[prev[-1]["agent_id"]] if prev else None
 
     def _book_turn(self, agent: str, table_id) -> None:

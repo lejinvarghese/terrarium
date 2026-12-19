@@ -56,9 +56,9 @@ single agent. With neither set, everyone wears the webhook's own avatar.
 ### Quarks channel
 
 The evening hangout (see the incubator's cafe) is relayed line by line into a
-`#quarks` channel, each synth under its own name and face. The relay finds the channel
-by name and creates it if the bot has **Manage Channels**; otherwise create `#quarks`
-by hand and restart the bot. Finished evenings are never replayed when it starts.
+`#undergrowth_quarks` channel, each synth under its own name and face. The relay finds the channel
+by name and creates it if the bot has **Manage Channels**; otherwise create
+`#undergrowth_quarks` by hand and restart the bot. Finished evenings are never replayed when it starts.
 Set `DISCORD_CAFE_MIRROR=0` to switch it off.
 
 5. Run it:

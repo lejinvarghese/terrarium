@@ -104,3 +104,15 @@ def test_prompt_size_is_bounded(store):
     cafe._reset(result["session_id"], result["attendees"])
     size = len(json.dumps(cafe._turn_messages(result["attendees"][0], None)))
     assert size < 6000
+
+
+def test_an_unaddressed_table_reply_still_answers_the_last_speaker_despite_bar_chatter(store):
+    cafe = Cafe(store, chat=Script(), rng=random.Random(1), max_turns=4)
+    sid = store.open_session("undergrowth", "2026-02-01", IDS[:4], [])
+    cafe._reset(sid, IDS[:4])
+    tid = store.open_table(sid, ["A001", "A002"], "x", 0)
+    store.add_post(sid, "A001", "Atlas", "a line at the table", "say", tid, None)
+    for i in range(8):  # the bar carries on while the table talks
+        store.add_post(sid, "A003", "Aris", f"bar chatter {i}", "say", None, None)
+    move = {"to": "", "say": "an answer", "move": "stay", "with": "", "topic": ""}
+    assert cafe._addressee("A002", move, tid) == "Atlas"

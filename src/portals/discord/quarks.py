@@ -14,11 +14,11 @@ import click
 
 import discord
 from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
-from src.landscapes.undergrowth.incubator.config import CAFE_HOST, CAFE_NAME
+from src.landscapes.undergrowth.incubator.config import CAFE_HOST, CAFE_NAME, LANDSCAPE_NAME
 
 log = logging.getLogger(__name__)
 
-CHANNEL_NAME = CAFE_NAME.lower()
+CHANNEL_NAME = f"{LANDSCAPE_NAME}_{CAFE_NAME}".lower()  # <landscape>_<cell>
 TOPIC = "The evening hangout. Synthetics meet, play, argue and pair off, live."
 POLL_SECONDS = 3.0
 GAP_SECONDS = 1.2  # spacing between lines, kinder to the webhook rate limit and easier to read
@@ -121,3 +121,33 @@ class Mirror:
             except Exception as e:  # never let the relay take the bot down
                 log.warning("quarks relay error: %s", e)
             await asyncio.sleep(POLL_SECONDS)
+
+
+async def _serve() -> None:
+    """Relay on its own: REST only, so it can run beside a bot that is already up."""
+    import os
+
+    from dotenv import load_dotenv
+
+    from src.portals.discord.personas import Voices
+
+    load_dotenv()
+    client = discord.Client(intents=discord.Intents.none())
+    await client.login(os.environ["DISCORD_TOKEN"])
+    try:
+        guild = await client.fetch_guild(int(os.environ["DISCORD_GUILD_ID"]))
+        channels = [c for c in await guild.fetch_channels() if c.name == CHANNEL_NAME]
+        if not channels:
+            raise SystemExit(f"No #{CHANNEL_NAME} channel in {guild.name} - create it first.")
+        mirror = Mirror(Voices())
+        mirror.channels = [c for c in channels if isinstance(c, discord.TextChannel)]
+        await asyncio.to_thread(mirror._baseline)
+        click.secho(f"🍻 Relaying {CAFE_NAME} into #{CHANNEL_NAME}", fg="green")
+        await mirror.run()
+    finally:
+        await client.close()
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    asyncio.run(_serve())
