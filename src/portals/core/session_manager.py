@@ -8,6 +8,8 @@ from typing import Any
 
 import click
 
+from src.core import activity
+
 
 class SessionManager:
     """
@@ -178,6 +180,7 @@ class SessionManager:
                 (user_id, persona, session_id),
             )
             conn.commit()
+            activity.record(persona or "casper", "chatted")
             click.secho(
                 f"💬 Session saved: user={user_id}, bot={persona or 'casper'}",
                 fg="cyan",

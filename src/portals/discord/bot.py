@@ -19,6 +19,7 @@ from src.engine import memory_store, user_db
 from src.landscapes.undergrowth.incubator.config import CAFE_NAME
 from src.landscapes.undergrowth.incubator.explore import converse
 from src.landscapes.undergrowth.incubator.store import Store
+from src.portals.core.chat_memory import remember_turn
 from src.portals.core.claude_engine import ClaudeEngine
 from src.portals.core.personas import color, display_name
 from src.portals.core.session_manager import SessionManager
@@ -138,19 +139,14 @@ async def reply_as(agent: str, text: str, placeholder: discord.WebhookMessage, c
         await voices.speak(agent, piece, channel)
 
 
-def _store_exchange(agent: str, asker: str, question: str, answer: str, channel: str) -> None:
-    """Blocking half of remember() - Qdrant write plus an embedding call."""
-    memory_store.add_fact(
-        data=f"[#{channel}] {asker} asked: {question}\n{agent.title()} replied: {answer[:600]}",
-        agent_id=agent,
-        category="episodic",
-    )
-
-
-async def remember(agent: str, asker: str, question: str, answer: str, channel) -> None:
-    """Persist a channel turn, so it outlives the 24h session it happened in."""
+async def remember(
+    agent: str, identity: str | None, asker: str, question: str, answer: str, channel
+) -> None:
+    """Persist a channel turn under whoever spoke, so it outlives the 24h session."""
     try:
-        await asyncio.to_thread(_store_exchange, agent, asker, question, answer, str(channel))
+        await asyncio.to_thread(
+            remember_turn, agent, identity, asker, question, answer, f"#{channel}"
+        )
     except Exception as e:
         click.secho(f"⚠️  Could not remember {agent}'s turn: {e}", fg="yellow")
 
@@ -170,7 +166,9 @@ def _worked(metadata: dict) -> str:
     return f"\n\n-# {shown} · {seconds:.0f}s"
 
 
-async def run_agent(agent: str, question: str, asker: str, channel, from_agent: bool) -> None:
+async def run_agent(
+    agent: str, question: str, asker: str, identity: str | None, channel, from_agent: bool
+) -> None:
     """Take one agent turn in a channel, subject to every guard."""
     scope_id = channel.id
     prompt = f"{CHANNEL_BRIEF}{roster_brief()}\n\n[{asker} in #{channel}]: {question}"
@@ -200,11 +198,13 @@ async def run_agent(agent: str, question: str, asker: str, channel, from_agent: 
         sessions.create_session(scope_id, new_session_id, agent)
     guard.spend(metadata.get("cost"))
     await reply_as(agent, response + _worked(metadata), placeholder, channel)
-    await remember(agent, asker, question, response, channel)
+    await remember(agent, identity, asker, question, response, channel)
     click.secho(f"✅ {agent} answered in #{channel} ({len(response)} chars)", fg="green")
 
 
-async def run_explorer(target: str, message: str, asker: str, channel) -> None:
+async def run_explorer(
+    target: str, message: str, asker: str, identity: str | None, channel
+) -> None:
     """Answer as a local Ollama agent - a conversation, not a daily exploration."""
     refusal = guard.check(target, channel.id, channel.id, from_agent=False)
     if refusal:
@@ -230,7 +230,7 @@ async def run_explorer(target: str, message: str, asker: str, channel) -> None:
 
     footer = f"-# {result['tool_calls']} tool calls · {result['duration_s']}s · local"
     await reply_as(target, f"{result['reply']}\n\n{footer}", placeholder, channel)
-    await remember(target, asker, message, result["reply"], channel)
+    await remember(target, identity, asker, message, result["reply"], channel)
     click.secho(f"✅ {target} answered in #{channel} (ep {result['episode_id']})", fg="green")
 
 
@@ -250,12 +250,13 @@ async def dispatch(message: discord.Message, from_agent: bool) -> None:
         return
 
     asker = speaker or message.author.display_name
+    identity = None if speaker else f"discord:{message.author.id}"  # None: another agent
 
     if target in incubator_agents():
-        await run_explorer(target, text, asker, message.channel)
+        await run_explorer(target, text, asker, identity, message.channel)
         return
 
-    await run_agent(target, text, asker, message.channel, from_agent)
+    await run_agent(target, text, asker, identity, message.channel, from_agent)
 
 
 # ============================================================================

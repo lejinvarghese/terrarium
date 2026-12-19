@@ -3,6 +3,7 @@
 
 import itertools
 import json
+import re
 import subprocess
 import sys
 import time
@@ -18,10 +19,17 @@ import schedule
 RUN_LOG = Path(__file__).parent.parent.parent / "data" / "scheduler_runs.jsonl"
 
 
-def _record_run(name: str, started: datetime, returncode: int) -> None:
+def _agent_of(command: str) -> str | None:
+    """The persona a task runs as, from its `build_prompt <persona>` stage."""
+    match = re.search(r"build_prompt\s+(\w+)", command)
+    return match.group(1).lower() if match else None
+
+
+def _record_run(name: str, started: datetime, returncode: int, command: str = "") -> None:
     """Append one run to the log. Logging must never break a task."""
     entry = {
         "task": name,
+        "agent": _agent_of(command),
         "at": started.isoformat(timespec="seconds"),
         "ok": returncode == 0,
         "seconds": round((datetime.now() - started).total_seconds()),
@@ -57,7 +65,7 @@ def run_command(name, command, description=None):
     # Execute command
     started = datetime.now()
     result = subprocess.run(enhanced_command, shell=True, capture_output=True, text=True)
-    _record_run(name, started, result.returncode)
+    _record_run(name, started, result.returncode, command)
 
     if result.returncode == 0:
         click.secho("  ✨ Done", fg="green")

@@ -20,6 +20,7 @@ from runware.types import (
 )
 from telegram import Bot  # noqa: E402
 
+from src.core.activity import record as seen  # noqa: E402
 from src.engine import memory_store, user_db  # noqa: E402
 from src.mcp.goodreads_scraper import GoodreadsScraper  # noqa: E402
 from src.mcp.letterboxd_scraper import LetterboxdScraper  # noqa: E402
@@ -299,6 +300,7 @@ async def send_telegram_message(
         await bot.send_message(
             chat_id=target_chat_id, text=formatted_message, parse_mode=parse_mode
         )
+        seen(persona, "sent a Telegram message")
         return f"Message sent successfully to chat {target_chat_id}"
     except Exception as e:
         return f"Error sending message: {str(e)}"
@@ -319,7 +321,9 @@ async def reachy_say(text: str, persona: str, emotion: str = None) -> dict:
         emotion: Optional gesture while speaking (happy, curious, nod, shake, listening)
     """
     try:
-        return await reachy.say(text, persona=persona, emotion=emotion)
+        result = await reachy.say(text, persona=persona, emotion=emotion)
+        seen(persona, "spoke through Reachy")
+        return result
     except reachy.ReachyError as e:
         return {"error": str(e)}
 
@@ -383,6 +387,7 @@ async def send_discord_message(
         async with httpx.AsyncClient(timeout=15.0) as http:
             response = await http.post(target, json=payload)
             response.raise_for_status()
+        seen(persona, "posted to Discord")
         return "Message posted to Discord"
     except Exception as e:
         return f"Error posting message: {str(e)}"
@@ -681,12 +686,14 @@ async def add_memory(
         Stored memory details
     """
     try:
-        return memory_store.add_fact(
+        stored = memory_store.add_fact(
             data=content,
             user_id=user_id,
             agent_id=agent_id or "system",
             category=category,
         )
+        seen(agent_id, "saved a memory")
+        return stored
     except Exception as e:
         return {"error": f"Memory storage failed: {str(e)}"}
 
@@ -721,6 +728,7 @@ async def send_agent_message(
 
         memory_store.add_fact(data=formatted_content, agent_id=from_agent, category="episodic")
         memory_store.add_fact(data=formatted_content, agent_id=to_agent, category="episodic")
+        seen(from_agent, f"messaged {to_agent}")
 
         return {
             "status": "sent",

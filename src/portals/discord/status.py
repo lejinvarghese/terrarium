@@ -8,9 +8,10 @@ episodic memories in Qdrant, incubator agents from their episode log.
 
 import json
 import subprocess
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
+from src.core import activity
 from src.engine import memory_store
 from src.engine.scheduler import RUN_LOG
 from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
@@ -20,6 +21,7 @@ from src.portals.core.personas import display_name
 from src.portals.discord import synths
 
 SCHEDULE_PATH = Path(__file__).parent.parent.parent.parent / "configs" / "schedule.json"
+NEVER = datetime.fromtimestamp(0, UTC)  # sorts after everything real
 SCHEDULER_PROCESS = "engine.scheduler|engine/scheduler"
 
 
@@ -79,6 +81,15 @@ def last_runs(limit: int = 3000) -> dict[str, dict]:
     return latest
 
 
+def _latest_run_per_agent() -> dict[str, dict]:
+    newest: dict[str, dict] = {}
+    for run in last_runs().values():
+        agent = run.get("agent")
+        if agent and (agent not in newest or run["at"] > newest[agent]["at"]):
+            newest[agent] = run
+    return newest
+
+
 def _ran(run: dict | None) -> str:
     if not run:
         return ""
@@ -109,24 +120,50 @@ def scheduler_status() -> str:
     )
 
 
-def agent_activity(agents: list[str], limit: int = 8) -> str:
-    """The last thing each of these Claude agents recorded doing.
+def _when(timestamp: str) -> datetime:
+    """A timestamp as an aware datetime; one with no zone is local time."""
+    return datetime.fromisoformat(timestamp).astimezone()
 
-    Only the agents given count: the episodic store also holds entries under
-    ids that are not agents at all (tests, the system, synths that logged there
-    long ago), which would otherwise show up as stale "activity".
+
+def _traces(agent: str, memories: dict, runs: dict, seen: dict) -> list[tuple[datetime, str]]:
+    """Every trace we have of this agent, as (when, what)."""
+    found = []
+    if agent in memories:
+        found.append((_when(memories[agent]["created_at"]), _trim(memories[agent]["memory"], 70)))
+    if agent in seen:
+        found.append((_when(seen[agent]["at"]), seen[agent]["what"]))
+    if agent in runs:
+        run = runs[agent]
+        found.append((_when(run["at"]), f"{'ran' if run['ok'] else 'failed'}: {run['task']}"))
+    return found
+
+
+def agent_activity(agents: list[str]) -> str:
+    """The latest trace of each Claude agent, from whichever source saw it last.
+
+    Memories, the activity ledger and the scheduler's run log each know part of
+    the story - a task that only queues music never saves a memory - so the
+    freshest of them wins. Only the agents given count: the memory store also
+    holds ids that are not agents (tests, the system), which would otherwise
+    show up as stale activity.
     """
-    memories = memory_store.get_all(category="episodic", limit=5000)
-
-    latest: dict[str, dict] = {}
-    for memory in memories:  # already newest first
+    memories: dict[str, dict] = {}
+    for memory in memory_store.get_all(category="episodic", limit=5000):  # newest first
         if memory.get("agent_id") in agents:
-            latest.setdefault(memory["agent_id"], memory)
+            memories.setdefault(memory["agent_id"], memory)
+    runs = _latest_run_per_agent()
+    seen = activity.last_seen()
 
-    ranked = sorted(latest.values(), key=lambda m: m["created_at"] or "", reverse=True)
+    rows = []
+    for agent in agents:
+        traces = _traces(agent, memories, runs, seen)
+        when, what = max(traces, default=(None, "no activity on record"))
+        rows.append((when, agent, what))
+
+    rows.sort(key=lambda r: r[0] or NEVER, reverse=True)
     return "\n".join(
-        f"{display_name(m['agent_id'])} · {ago(m['created_at'])}\n-# {_trim(m['memory'])}"
-        for m in ranked[:limit]
+        f"{display_name(agent)} · {ago(when.isoformat()) if when else 'never'}\n-# {what}"
+        for when, agent, what in rows
     )
 
 

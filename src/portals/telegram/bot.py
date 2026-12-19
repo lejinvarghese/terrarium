@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 """Simple Telegram bot with Claude Code CLI integration."""
 
+import asyncio
 import os
 import re
 from pathlib import Path
@@ -10,6 +11,7 @@ import click
 from dotenv import load_dotenv
 
 from src.engine import memory_store
+from src.portals.core.chat_memory import remember_turn
 from src.portals.core.claude_engine import ClaudeEngine
 from src.portals.core.session_manager import SessionManager
 from src.portals.reachy import client as reachy
@@ -452,6 +454,22 @@ async def reachy_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await update.message.reply_text("Usage: /reachy on | off | status | say <text>")
 
 
+async def _remember(bot: str | None, user, question: str, answer: str) -> None:
+    """Save the exchange to the agent's memory. Never raises: the reply is already sent."""
+    try:
+        await asyncio.to_thread(
+            remember_turn,
+            bot or "casper",
+            str(user.id),
+            user.first_name or user.username or "user",
+            question,
+            answer,
+            "telegram",
+        )
+    except Exception as e:
+        click.secho(f"⚠️  Could not remember {bot or 'casper'}'s turn: {e}", fg="yellow")
+
+
 async def _speak_reply(
     context: ContextTypes.DEFAULT_TYPE, user_id: int, response: str, bot
 ) -> None:
@@ -785,6 +803,7 @@ async def chat_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                 session_manager.update_session_metadata(user.id, bot, cost=metadata["cost"])
 
         await send_message_in_chunks(update, response)
+        await _remember(bot, user, user_message, response)
         await _speak_reply(context, user.id, response, bot)
         click.secho(f"✅ Response sent to {user.id} (length: {len(response)})", fg="green")
 
