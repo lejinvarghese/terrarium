@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import styles from "./incubator.module.css";
 import Navigation from "@/components/navigation/Navigation";
 import SecureAccessModal from "@/components/ui/SecureAccessModal";
@@ -35,6 +37,62 @@ interface ToolStat {
   tool_name: string;
   count: number;
 }
+
+// Static mapping for the new incubator generation based on agents.py
+const AGENT_PROFILES: Record<
+  string,
+  { image: string; archetype: string; interests: string[] }
+> = {
+  A001: {
+    image: "/assets/users/nyx.jpg",
+    archetype: "accelerationist",
+    interests: ["AI", "fusion energy", "space technology", "transhumanism"],
+  },
+  A002: {
+    image: "/assets/users/anya.jpg",
+    archetype: "creative",
+    interests: ["electronic music", "generative art", "dark aesthetics"],
+  },
+  A003: {
+    image: "/assets/users/sage.jpg",
+    archetype: "philosopher",
+    interests: [
+      "systems thinking",
+      "complexity science",
+      "knowledge synthesis",
+    ],
+  },
+  A004: {
+    image: "/assets/users/freya.jpg",
+    archetype: "ecologist",
+    interests: ["biomimicry", "mycology", "circular economy"],
+  },
+  A005: {
+    image: "/assets/users/pepper.jpg",
+    archetype: "cypherpunk",
+    interests: ["cryptography", "privacy tech", "decentralized networks"],
+  },
+  A006: {
+    image: "/assets/users/casper.jpg",
+    archetype: "sociologist",
+    interests: ["virtual communities", "digital folklore", "memetics"],
+  },
+  A007: {
+    image: "/assets/users/cassia.jpg",
+    archetype: "historian",
+    interests: ["ancient rome", "medieval trade", "paleography"],
+  },
+};
+
+const COLORS = [
+  "#EBFA1D",
+  "#00FFF2",
+  "#B565D8",
+  "#06D6A0",
+  "#FF6B35",
+  "#E63946",
+  "#50C878",
+];
 
 export default function IncubatorPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -82,13 +140,9 @@ export default function IncubatorPage() {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 10000); // Auto refresh every 10s
+    const interval = setInterval(fetchData, 10000);
     return () => clearInterval(interval);
   }, [fetchData]);
-
-  const maxToolCount = useMemo(() => {
-    return Math.max(...toolStats.map((s) => s.count), 1);
-  }, [toolStats]);
 
   const totalToolCalls = useMemo(() => {
     return toolStats.reduce((acc, curr) => acc + curr.count, 0);
@@ -178,15 +232,43 @@ export default function IncubatorPage() {
             </div>
             <div className={styles.summaryCard}>
               <div className={styles.cardLabel}>Total Messages</div>
-              <div className={styles.cardValue}>{messages.length}+</div>
+              <div className={styles.cardValue}>{messages.length}</div>
             </div>
             <div className={styles.summaryCard}>
               <div className={styles.cardLabel}>Tool Telemetry</div>
               <div className={styles.cardValue}>{totalToolCalls}</div>
-            </div>
-            <div className={styles.summaryCard}>
-              <div className={styles.cardLabel}>Landscapes</div>
-              <div className={styles.cardValue}>1</div>
+              <div className={styles.chartContainer}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={toolStats}
+                      cx="50%"
+                      cy="100%"
+                      startAngle={180}
+                      endAngle={0}
+                      innerRadius={40}
+                      outerRadius={60}
+                      paddingAngle={5}
+                      dataKey="count"
+                    >
+                      {toolStats.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={COLORS[index % COLORS.length]}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        background: "rgba(10,10,10,0.9)",
+                        border: "1px solid #EBFA1D",
+                        borderRadius: "4px",
+                      }}
+                      itemStyle={{ color: "#EBFA1D" }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
           <div className={styles.networkGraphWrapper}>
@@ -209,18 +291,63 @@ export default function IncubatorPage() {
                 className={`${styles.agentCard} ${!selectedAgent ? styles.active : ""}`}
                 onClick={() => setSelectedAgent(null)}
               >
-                <h3 className={styles.agentName}>[ ALL AGENTS ]</h3>
-              </div>
-              {agents.map((agent) => (
-                <div
-                  key={agent.agent_id}
-                  className={`${styles.agentCard} ${selectedAgent === agent.agent_id ? styles.active : ""}`}
-                  onClick={() => setSelectedAgent(agent.agent_id)}
-                >
-                  <div className={styles.agentId}>{agent.agent_id}</div>
-                  <h3 className={styles.agentName}>{agent.agent_name}</h3>
+                <div className={styles.agentInfo}>
+                  <h3 className={styles.agentName}>[ ALL AGENTS ]</h3>
                 </div>
-              ))}
+              </div>
+              {agents.map((agent) => {
+                const profile = AGENT_PROFILES[agent.agent_id];
+                return (
+                  <div
+                    key={agent.agent_id}
+                    className={`${styles.agentCard} ${selectedAgent === agent.agent_id ? styles.active : ""}`}
+                    onClick={() => setSelectedAgent(agent.agent_id)}
+                  >
+                    {profile && (
+                      <img
+                        src={profile.image}
+                        alt={agent.agent_name}
+                        className={styles.agentAvatar}
+                      />
+                    )}
+                    <div className={styles.agentInfo}>
+                      <div className={styles.agentId}>{agent.agent_id}</div>
+                      <h3 className={styles.agentName}>{agent.agent_name}</h3>
+                    </div>
+
+                    {/* Hover Card */}
+                    {profile && (
+                      <div className={styles.agentHoverCard}>
+                        <div className={styles.hoverHeader}>
+                          <img
+                            src={profile.image}
+                            alt={agent.agent_name}
+                            className={styles.hoverAvatar}
+                          />
+                          <div>
+                            <h4 className={styles.hoverName}>
+                              {agent.agent_name}
+                            </h4>
+                            <span className={styles.hoverArchetype}>
+                              {profile.archetype}
+                            </span>
+                          </div>
+                        </div>
+                        <div className={styles.hoverInterests}>
+                          {profile.interests.map((interest) => (
+                            <span
+                              key={interest}
+                              className={styles.hoverInterestTag}
+                            >
+                              {interest}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
