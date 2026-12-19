@@ -91,22 +91,31 @@ SERVICE=archive node server.js
 
 ## Security Notes
 
-⚠️ **This is client-side protection for convenience, not enterprise security:**
+- **One source of truth**: access codes and the cookie secret live only in `config.json`
+  (git-ignored). Never put codes in source, in `NEXT_PUBLIC_*` variables, or in anything
+  shipped to the browser. The web app (`web/utils/auth.ts`, `/api/auth/validate`) reads the same
+  file on the server.
+- **Signed cookie only**: a login sets `terrarium_auth` as `s:v1.<expiry ms>.<signature>`. The proxy
+  and the web app accept nothing else, so a hand-made cookie (for example `terrarium_auth=valid`)
+  is rejected, and a stolen cookie stops working at its server-side expiry.
+- **Rotating the cookie secret signs everyone out**; rotating codes does not (sessions outlive the
+  code they were issued for). Do both if a code leaks.
+- Codes match on letters and digits only (case, dashes and spaces are ignored) and are compared
+  in constant time. Login attempts are limited to 10 per minute per client.
+- Codes are in plain config (not hashed) and there is no audit logging.
 
-- Access codes are in plain config (not hashed)
-- Cookie signing prevents tampering but isn't encryption
-- No rate limiting on login attempts
-- No audit logging
+**For stronger security**, use Cloudflare Access or similar identity provider.
 
-**For production security**, use Cloudflare Access or similar identity provider.
+Data routes behind the web login (`/api/incubator/*`, `/api/jarvis/*`) check the cookie with
+`isAuthenticated`; add the same check to any new route that serves private data.
 
 ## Cookie Management
 
 - **Name**: `terrarium_auth`
-- **Type**: Signed (tamper-proof)
+- **Type**: Signed, with its own expiry
 - **Duration**: 24 hours (configurable)
-- **HttpOnly**: Yes (not accessible via JavaScript)
-- **SameSite**: Lax
+- **HttpOnly**: Yes (not accessible via JavaScript; pages ask `/api/auth/session` instead)
+- **SameSite**: Lax; `Secure` over HTTPS
 
 ### Logout
 

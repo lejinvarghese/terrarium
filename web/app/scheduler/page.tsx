@@ -3,26 +3,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import dynamic from "next/dynamic";
 import { bots } from "@/data/bots";
 import SchedulerCalendar from "@/components/scheduler/SchedulerCalendar";
 import styles from "./scheduler.module.css";
-
-// Import LiveTerminal dynamically to avoid SSR issues with xterm.js
-const LiveTerminal = dynamic(
-  () =>
-    import("@/components/LiveTerminal").then((mod) => ({
-      default: mod.LiveTerminal,
-    })),
-  {
-    ssr: false,
-    loading: () => (
-      <div style={{ padding: "1rem", color: "#EBFA1D" }}>
-        Loading terminal...
-      </div>
-    ),
-  },
-);
 
 interface ScheduledTask {
   id: string;
@@ -42,7 +25,6 @@ export default function SchedulerPage() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [tasks, setTasks] = useState<ScheduledTask[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showTerminal, setShowTerminal] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -366,35 +348,6 @@ export default function SchedulerPage() {
               );
             })}
           </div>
-        )}
-      </section>
-
-      {/* Scheduler Terminal Section */}
-      <section className={styles.terminalSection}>
-        <button
-          className={`${styles.terminalToggle} cursor-hover`}
-          onClick={() => setShowTerminal(!showTerminal)}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path
-              d="M2 4L6 8L2 12M8 12H14"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          {showTerminal ? "Hide" : "Show"} Engine Heartbeat
-        </button>
-
-        {showTerminal && (
-          <LiveTerminal
-            sessionName="terrarium-engine"
-            title="The Engine · Live Activity"
-            height="500px"
-            updateInterval={1000}
-            maxLines={100}
-          />
         )}
       </section>
     </div>

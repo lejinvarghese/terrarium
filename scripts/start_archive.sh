@@ -10,8 +10,14 @@ if [ -f .env ]; then
     export $(grep -v '^#' .env | xargs)
 fi
 
-# Use API tunnel URL if available, fallback to localhost
-API_URL="${TUNNEL_ARCHIVE_API_URL:-http://localhost:5055}"
+# The browser calls API_URL for /api. Pointing it at the Archive address itself keeps
+# the calls same-origin, so they pass the auth proxy and need no CORS. Unset, the app
+# defaults to http://localhost:5055, which a remote browser cannot reach.
+if [ -n "$TUNNEL_DOMAIN" ]; then
+    API_URL="https://archive.${TUNNEL_DOMAIN}"
+else
+    API_URL="http://localhost:5055"
+fi
 
 echo "Starting Open Notebook with API URL: $API_URL"
 

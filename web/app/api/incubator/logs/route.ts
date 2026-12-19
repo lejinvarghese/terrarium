@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { isAuthenticated } from "@/utils/auth";
 import { join } from "path";
 import Database from "better-sqlite3";
 
@@ -17,7 +18,10 @@ interface ObservationRow {
   model_checkpoint: string;
 }
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
+  if (!isAuthenticated(request)) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
   try {
     const { searchParams } = new URL(request.url);
     const limit = parseInt(searchParams.get("limit") || "50");

@@ -1,7 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { isAuthenticated } from "@/utils/auth";
 import si from "systeminformation";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  if (!isAuthenticated(request)) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
   try {
     // Fetch CPU, memory, temperature, and GPU data
     const [cpu, mem, temp, graphics] = await Promise.all([

@@ -8,7 +8,6 @@ interface SecureButtonProps {
   label: string;
   targetUrl: string;
   modalTitle?: string;
-  validCodes?: string[];
   variant?: "primary" | "secondary";
   size?: "medium" | "large";
   className?: string;
@@ -18,7 +17,6 @@ export default function SecureButton({
   label,
   targetUrl,
   modalTitle,
-  validCodes,
   variant = "primary",
   size = "medium",
   className = "",
@@ -52,7 +50,6 @@ export default function SecureButton({
         onClose={() => setIsModalOpen(false)}
         targetUrl={targetUrl}
         title={modalTitle}
-        validCodes={validCodes}
       />
     </>
   );

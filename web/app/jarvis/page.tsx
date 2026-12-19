@@ -18,14 +18,18 @@ export default function JarvisPage() {
 
   // Check authentication on mount
   useEffect(() => {
-    const checkAuth = () => {
-      const cookies = document.cookie.split(";");
-      const authCookie = cookies.find((c) =>
-        c.trim().startsWith("terrarium_auth="),
-      );
-      if (authCookie?.includes("valid")) {
-        setIsAuthenticated(true);
-        setShowAccessModal(false);
+    const checkAuth = async () => {
+      try {
+        const response = await fetch("/api/auth/session", {
+          credentials: "same-origin",
+        });
+        const data = await response.json();
+        if (data.authenticated) {
+          setIsAuthenticated(true);
+          setShowAccessModal(false);
+        }
+      } catch {
+        // Stay locked if the session cannot be checked.
       }
     };
     checkAuth();

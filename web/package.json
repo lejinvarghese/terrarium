@@ -15,8 +15,6 @@
     "@emotion/styled": "^11.11.0",
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.18.0",
-    "@xterm/addon-fit": "^0.10.0",
-    "@xterm/xterm": "^5.5.0",
     "better-sqlite3": "^12.5.0",
     "date-fns": "^4.1.0",
     "framer-motion": "^10.16.16",

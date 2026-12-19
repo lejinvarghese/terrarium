@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { isAuthenticated } from "@/utils/auth";
 import { SERVICE_CONFIG } from "@/config/services.config";
 
 interface ServiceStatus {
@@ -24,7 +25,10 @@ async function checkService(url: string, timeout = 2000): Promise<boolean> {
   }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  if (!isAuthenticated(request)) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
   try {
     // Check various Terrarium services
     const services: ServiceStatus[] = [

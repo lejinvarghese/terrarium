@@ -14,14 +14,75 @@ if (!serviceConfig) {
 }
 
 const app = express();
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Parse bodies only for the proxy's own endpoints. Everything else is streamed to the
+// target untouched: a parsed body is already consumed and the target would wait forever.
+// Called for failed HTTP requests (res is a response) and failed WebSocket upgrades
+// (res is a raw socket). The target being down must never take the proxy down with it.
+function proxyError(err, req, res) {
+  console.error("Proxy error:", err.code || err.message);
+  if (typeof res.status === "function" && !res.headersSent) {
+    res.status(502).send("Service temporarily unavailable");
+  } else if (typeof res.destroy === "function") {
+    res.destroy();
+  }
+}
+
+app.use("/auth", express.json(), express.urlencoded({ extended: true }));
 app.use(cookieParser(config.cookieSecret));
 
-// Validate access code
+// Session cookie: a signed value "v1.<expiry ms>" so it cannot be typed by hand and expires
+// on the server, not only in the browser. The web app issues the same format.
+const COOKIE_NAME = "terrarium_auth";
+const SESSION_PREFIX = "v1.";
+
+const squash = (value) =>
+  String(value ?? "")
+    .replace(/[^A-Za-z0-9]/g, "")
+    .toUpperCase();
+const digest = (value) =>
+  crypto.createHash("sha256").update(squash(value)).digest();
+
+// Validate access code: letters and digits only, compared in constant time.
 function validateCode(code) {
-  const normalized = code.trim().toUpperCase();
-  return config.accessCodes.map((c) => c.toUpperCase()).includes(normalized);
+  if (squash(code).length === 0) return false;
+  const candidate = digest(code);
+  return config.accessCodes
+    .map((c) => crypto.timingSafeEqual(candidate, digest(c)))
+    .some(Boolean);
+}
+
+function sessionValue() {
+  return `${SESSION_PREFIX}${Date.now() + config.cookieMaxAge}`;
+}
+
+function sessionIsLive(value) {
+  if (typeof value !== "string" || !value.startsWith(SESSION_PREFIX)) {
+    return false;
+  }
+  return Number(value.slice(SESSION_PREFIX.length)) > Date.now();
+}
+
+// At most 10 code attempts per minute per client.
+const attempts = new Map();
+const ATTEMPT_WINDOW_MS = 60 * 1000;
+const MAX_ATTEMPTS = 10;
+
+function tooManyAttempts(req) {
+  const client = req.headers["cf-connecting-ip"] || req.ip || "unknown";
+  const now = Date.now();
+  const recent = (attempts.get(client) || []).filter(
+    (t) => now - t < ATTEMPT_WINDOW_MS,
+  );
+  recent.push(now);
+  attempts.set(client, recent);
+  if (attempts.size > 1000) {
+    for (const [key, times] of attempts) {
+      if (now - times[times.length - 1] > ATTEMPT_WINDOW_MS) {
+        attempts.delete(key);
+      }
+    }
+  }
+  return recent.length > MAX_ATTEMPTS;
 }
 
 // Generate session token
@@ -29,13 +90,9 @@ function generateToken() {
   return crypto.randomBytes(32).toString("hex");
 }
 
-// Check if request has valid auth
+// Check if request has valid auth: only the signed, unexpired cookie counts.
 function isAuthenticated(req) {
-  // Check both signed (set by proxy) and unsigned (set by homepage) cookies
-  return (
-    req.signedCookies.terrarium_auth === "valid" ||
-    req.cookies.terrarium_auth === "valid"
-  );
+  return sessionIsLive(req.signedCookies[COOKIE_NAME]);
 }
 
 // Login page HTML (matches your modal styling exactly)
@@ -477,7 +534,12 @@ const loginPageHTML = `
 
 // Auth validation endpoint
 app.post("/auth/validate", (req, res) => {
-  const { code } = req.body;
+  if (tooManyAttempts(req)) {
+    return res
+      .status(429)
+      .json({ success: false, error: "Too many attempts; wait a minute." });
+  }
+  const { code } = req.body || {};
 
   if (validateCode(code)) {
     // Set cookie with domain to share across all subdomains
@@ -485,10 +547,12 @@ app.post("/auth/validate", (req, res) => {
       ? ".mutatedterrarium.com"
       : undefined;
 
-    res.cookie("terrarium_auth", "valid", {
+    res.cookie(COOKIE_NAME, sessionValue(), {
       domain: domain,
       path: "/",
       httpOnly: true,
+      signed: true,
+      secure: req.headers["x-forwarded-proto"] === "https" || req.secure,
       maxAge: config.cookieMaxAge,
       sameSite: "lax",
     });
@@ -504,82 +568,84 @@ app.get("/auth/logout", (req, res) => {
     ? ".mutatedterrarium.com"
     : undefined;
 
-  res.clearCookie("terrarium_auth", { domain: domain, path: "/" });
+  res.clearCookie(COOKIE_NAME, { domain: domain, path: "/" });
   res.redirect("/");
 });
 
+// One proxy per service, created once. Creating one per request stacks a WebSocket
+// upgrade handler on the server for every request, and they corrupt each other's sockets.
+const proxyOptions = {
+  target: serviceConfig.targetUrl,
+  changeOrigin: true,
+  onError: proxyError,
+};
+
+// For Jarvis, rewrite all paths to /jarvis route (except Next.js assets)
+if (SERVICE === "jarvis") {
+  proxyOptions.pathRewrite = (path) => {
+    // Don't rewrite Next.js assets, API routes, or other system paths
+    if (
+      path.startsWith("/_next/") ||
+      path.startsWith("/api/") ||
+      path.startsWith("/assets/") ||
+      path.startsWith("/favicon")
+    ) {
+      return path; // Keep as-is
+    }
+    // Rewrite root to /jarvis
+    if (path === "/") {
+      return "/jarvis";
+    }
+    // Rewrite everything else to /jarvis/*
+    return `/jarvis${path}`;
+  };
+  proxyOptions.onProxyReq = (proxyReq, req) => {
+    console.log(`[Jarvis Proxy] ${req.method} ${req.path} → ${proxyReq.path}`);
+  };
+}
+
+const proxy = createProxyMiddleware(proxyOptions);
+
 // Main handler
 app.use((req, res, next) => {
-  // Skip auth check for auth endpoints
-  if (req.path.startsWith("/auth/")) {
-    return next();
-  }
-
   // Skip auth for services that don't need it (e.g., OAuth callbacks)
-  if (serviceConfig.skipAuth) {
-    // No authentication required - just proxy
-    const proxyOptions = {
-      target: serviceConfig.targetUrl,
-      changeOrigin: true,
-      ws: true,
-      onError: (err, req, res) => {
-        console.error("Proxy error:", err);
-        res.status(502).send("Service temporarily unavailable");
-      },
-    };
-    return createProxyMiddleware(proxyOptions)(req, res, next);
+  if (serviceConfig.skipAuth || isAuthenticated(req)) {
+    return proxy(req, res, next);
   }
-
-  // Check authentication
-  if (!isAuthenticated(req)) {
-    return res.send(loginPageHTML);
-  }
-
-  // Authenticated - proxy to service
-  const proxyOptions = {
-    target: serviceConfig.targetUrl,
-    changeOrigin: true,
-    ws: true,
-    onError: (err, req, res) => {
-      console.error("Proxy error:", err);
-      res.status(502).send("Service temporarily unavailable");
-    },
-  };
-
-  // For Jarvis, rewrite all paths to /jarvis route (except Next.js assets)
-  if (SERVICE === "jarvis") {
-    proxyOptions.pathRewrite = (path) => {
-      // Don't rewrite Next.js assets, API routes, or other system paths
-      if (
-        path.startsWith("/_next/") ||
-        path.startsWith("/api/") ||
-        path.startsWith("/assets/") ||
-        path.startsWith("/favicon")
-      ) {
-        return path; // Keep as-is
-      }
-      // Rewrite root to /jarvis
-      if (path === "/") {
-        return "/jarvis";
-      }
-      // Rewrite everything else to /jarvis/*
-      return `/jarvis${path}`;
-    };
-    proxyOptions.onProxyReq = (proxyReq, req) => {
-      console.log(
-        `[Jarvis Proxy] ${req.method} ${req.path} → ${proxyReq.path}`,
-      );
-    };
-  }
-
-  createProxyMiddleware(proxyOptions)(req, res, next);
+  return res.send(loginPageHTML);
 });
 
+// WebSocket upgrades never pass through the express middleware above, so they
+// are checked here against the same signed cookie.
+function upgradeIsAuthenticated(req) {
+  if (serviceConfig.skipAuth) {
+    return true;
+  }
+  const pair = (req.headers.cookie || "")
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${COOKIE_NAME}=`));
+  if (!pair) {
+    return false;
+  }
+  const raw = decodeURIComponent(pair.slice(COOKIE_NAME.length + 1));
+  return sessionIsLive(cookieParser.signedCookie(raw, config.cookieSecret));
+}
+
 const PORT = serviceConfig.port;
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(
     `✓ ${serviceConfig.serviceName} auth proxy running on port ${PORT}`,
   );
   console.log(`  → Target: ${serviceConfig.targetUrl}`);
   console.log(`  → Access codes configured: ${config.accessCodes.length}`);
+});
+
+server.on("upgrade", (req, socket, head) => {
+  if (!upgradeIsAuthenticated(req)) {
+    socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+    socket.destroy();
+    return;
+  }
+  proxy.upgrade(req, socket, head);
 });

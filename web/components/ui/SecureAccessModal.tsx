@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { validateAccessCode } from "@/utils/accessConfig";
 import styles from "./SecureAccessModal.module.css";
 
 interface SecureAccessModalProps {
@@ -10,25 +9,14 @@ interface SecureAccessModalProps {
   onClose: () => void;
   targetUrl: string;
   title?: string;
-  validCodes?: string[];
   onAuthenticated?: () => void;
 }
-
-// Default access codes - can be overridden via props or environment
-const DEFAULT_ACCESS_CODES = [
-  "UNDERGROWTH",
-  "TERR4R1UM",
-  "CYB3RN3T1C",
-  "SW4RM",
-  "ECLIPSE",
-];
 
 export default function SecureAccessModal({
   isOpen,
   onClose,
   targetUrl,
   title = "ACCESS REQUIRED",
-  validCodes = DEFAULT_ACCESS_CODES,
   onAuthenticated,
 }: SecureAccessModalProps) {
   const [accessCode, setAccessCode] = useState("");
@@ -55,13 +43,30 @@ export default function SecureAccessModal({
     setError("");
     setIsValidating(true);
 
-    // Simulate validation delay for effect
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    // The server checks the code and sets the login cookie; nothing is validated in the browser.
+    let accepted = false;
+    try {
+      const response = await fetch("/api/auth/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ code: accessCode }),
+      });
+      const data = await response.json();
+      accepted = data.success === true;
+      if (response.status === 429) {
+        setError("TOO MANY ATTEMPTS - WAIT A MINUTE");
+        setAccessCode("");
+        setIsValidating(false);
+        return;
+      }
+    } catch {
+      setError("CONNECTION ERROR");
+      setIsValidating(false);
+      return;
+    }
 
-    if (validateAccessCode(accessCode, validCodes)) {
-      // Success - set cookie
-      document.cookie = `terrarium_auth=valid; path=/; max-age=86400; SameSite=Lax`;
-
+    if (accepted) {
       // Call onAuthenticated callback if provided, otherwise redirect
       if (onAuthenticated) {
         onAuthenticated();
