@@ -13,6 +13,9 @@ adding a delivery block, not editing three personas.
 """
 
 from src.landscapes.undergrowth.incubator.config import (
+    CAFE_BRIEF,
+    CAFE_HOST,
+    CAFE_NAME,
     CONVERSATION_BRIEF,
     DELIVERY_DISCORD,
     DELIVERY_TELEGRAM,
@@ -22,6 +25,7 @@ from src.landscapes.undergrowth.incubator.config import (
 
 EXPLORE = "explore"
 CHAT = "chat"
+CAFE = "cafe"
 
 DELIVERY = {
     "telegram": DELIVERY_TELEGRAM,
@@ -34,6 +38,8 @@ def _task_layer(cfg: dict, task: str) -> list[str]:
     """How the agent should be working right now."""
     if task == EXPLORE:
         return [cfg["drive"], LANDSCAPE_INSTRUCTIONS, TOOL_INSTRUCTIONS]
+    if task == CAFE:
+        return [CAFE_BRIEF.format(cafe=CAFE_NAME, host=CAFE_HOST)]
     return [CONVERSATION_BRIEF]
 
 
@@ -42,7 +48,7 @@ def compose(cfg: dict, task: str = CHAT, delivery: str | None = None, extra: str
 
     Args:
         cfg: the agent's persona config
-        task: EXPLORE for a daily episode, CHAT for a conversation
+        task: EXPLORE for a daily episode, CHAT for a conversation, CAFE for the evening
         delivery: "telegram", "discord", or None when the reply is the output
         extra: anything context-specific, e.g. who else is in the room
     """

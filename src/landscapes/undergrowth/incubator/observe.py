@@ -5,10 +5,13 @@ python -m src.landscapes.undergrowth.incubator.observe episodes [-a A001]
 python -m src.landscapes.undergrowth.incubator.observe journal  [-a A001]
 python -m src.landscapes.undergrowth.incubator.observe messages
 python -m src.landscapes.undergrowth.incubator.observe steps -e <episode_id>
+python -m src.landscapes.undergrowth.incubator.observe cafe [-d YYYY-MM-DD] [--tables]
 """
 
 import click
 
+from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
+from src.landscapes.undergrowth.incubator.config import LANDSCAPE_NAME
 from src.landscapes.undergrowth.incubator.store import Store
 
 _KIND_ICON = {"thought": "💭", "tool": "🔧", "summary": "📔"}
@@ -93,6 +96,43 @@ def steps(episode):
         else:
             click.secho(f"  {icon} {(s['content'] or '').strip()[:300]}", fg="white")
     store.close()
+
+
+@cli.command()
+@click.option("--day", "-d", default=None, help="Evening to show (default: the latest)")
+@click.option("--tables", is_flag=True, help="Include side-table lines, not only the bar")
+def cafe(day, tables):
+    """Show an evening's thread at the cafe."""
+    store = CafeStore()
+    row = _find_evening(store, day)
+    if not row:
+        click.echo("No evening found.")
+        return
+    click.secho(f"{row['day']}  ·  {row['status']}  ·  session {row['id']}", fg="green", bold=True)
+    click.echo(f"present: {row['attendees']}   absent: {row['absentees']}\n")
+    for p in store.posts(row["id"]):
+        if p["table_id"] is None or tables:
+            _print_post(p)
+    if row["summary"]:
+        click.secho(f"\n📔 {row['summary']}", fg="bright_yellow")
+    store.close()
+
+
+def _find_evening(store, day):
+    if day:
+        row = store.session_for(LANDSCAPE_NAME, day)
+    else:
+        row = store.conn.execute(
+            "SELECT * FROM cafe_sessions WHERE landscape=? ORDER BY day DESC LIMIT 1",
+            (LANDSCAPE_NAME,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def _print_post(p):
+    where = "" if p["table_id"] is None else f" [table {p['table_id']}]"
+    color = "yellow" if p["agent_id"] is None else "cyan"
+    click.secho(f"{p['agent_name']}{where}: {p['content']}", fg=color)
 
 
 if __name__ == "__main__":

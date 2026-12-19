@@ -21,6 +21,7 @@ import click
 import ollama
 
 from src.core.goals import GoalGenerator
+from src.core.gpu_lock import gpu_lock
 from src.landscapes.undergrowth.incubator import prompts
 from src.landscapes.undergrowth.incubator.agents import agent_registry
 from src.landscapes.undergrowth.incubator.config import (
@@ -35,6 +36,12 @@ from src.landscapes.undergrowth.incubator.config import (
 )
 from src.landscapes.undergrowth.incubator.store import Store
 from src.landscapes.undergrowth.incubator.tools import Toolbox
+
+
+def _chat(**kwargs):
+    """ollama.chat, serialised with every other local model call."""
+    with gpu_lock():
+        return ollama.chat(**kwargs)
 
 
 def _peer_roster(agent_id: str) -> str:
@@ -61,12 +68,18 @@ def _build_chat_prompt(cfg: dict, delivery: str | None = None, extra: str = "") 
     return prompts.compose(cfg, task=prompts.CHAT, delivery=delivery, extra=extra)
 
 
-def _build_kickoff(objective: str, carry: dict | None, inbox: list[dict]) -> str:
+def _build_kickoff(
+    objective: str, carry: dict | None, inbox: list[dict], evening: dict | None = None
+) -> str:
     parts = [f"Today's exploration goal: {objective}"]
     if carry:
         parts.append(
             f"\nYesterday ({carry['day']}) you wrote in your journal:\n\"{carry['summary']}\"\n"
             "Continue from there — build on it, don't start over."
+        )
+    if evening:
+        parts.append(
+            f"\nLast evening ({evening['day']}) at the cafe you took away:\n\"{evening['summary']}\""
         )
     if inbox:
         notes = "\n".join(
@@ -146,7 +159,7 @@ class _Recorder:
 def _turn(history: list[dict], toolbox: Toolbox, model_name: str, rec: _Recorder) -> bool:
     """One model turn plus any tools it calls. False when it has nothing more to do."""
     try:
-        resp = ollama.chat(
+        resp = _chat(
             model=model_name, messages=history, tools=toolbox.schemas, options=MODEL_OPTIONS
         )
     except Exception as e:
@@ -179,7 +192,7 @@ def _final_text(history: list[dict], model_name: str) -> str:
             return msg["content"].strip()
 
     history.append({"role": "user", "content": "Now answer me, in plain words."})
-    resp = ollama.chat(model=model_name, messages=history, options=MODEL_OPTIONS)
+    resp = _chat(model=model_name, messages=history, options=MODEL_OPTIONS)
     return (resp["message"].get("content") or "").strip()
 
 
@@ -230,7 +243,7 @@ def _write_journal(history: list[dict], model_name: str, verbose: bool) -> str:
         click.secho("[reflection] writing journal entry…", fg="cyan")
     history.append({"role": "user", "content": REFLECTION_PROMPT})
     try:
-        resp = ollama.chat(model=model_name, messages=history, options=MODEL_OPTIONS)
+        resp = _chat(model=model_name, messages=history, options=MODEL_OPTIONS)
         return (resp["message"].get("content") or "").strip()
     except Exception as e:
         return f"[reflection failed: {e}]"
@@ -322,7 +335,10 @@ def run_episode(
     ep_id = store.start_episode(agent_id, cfg["name"], objective, day)
     history = [
         {"role": "system", "content": _build_system_prompt(cfg, delivery)},
-        {"role": "user", "content": _build_kickoff(objective, carry, inbox)},
+        {
+            "role": "user",
+            "content": _build_kickoff(objective, carry, inbox, store.last_cafe_memory(agent_id)),
+        },
     ]
 
     rec = _Recorder(store, ep_id, agent_id, verbose)

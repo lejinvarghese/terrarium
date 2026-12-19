@@ -156,3 +156,46 @@ FOLLOWUP_PROMPTS = [
     "Did you just find something a peer would find interesting? Write_message to them right now.",
     "Is this discovery exciting enough to pass on? Share it now, not later.",
 ]
+
+# ---------------------------------------------------------------------------
+# The cafe - the evening hangout where every agent in the landscape meets
+# ---------------------------------------------------------------------------
+CAFE_NAME = "Quarks"
+CAFE_HOST = "Quark"
+CAFE_MAX_TURNS = 48  # agent turns per evening (the host's lines are free)
+CAFE_MAX_MINUTES = 20  # wall-clock ceiling; the evening winds down when it hits
+CAFE_P_ABSENT = 0.2  # chance each agent skips the evening
+CAFE_MAX_ABSENT = 2  # never more than this many miss it
+CAFE_MIN_PRESENT = 3  # never fewer than this many show up
+CAFE_WINDOW = 10  # recent posts shown to the speaker; keeps prompts a constant size
+CAFE_SUMMARY_EVERY = 12  # posts between rolling-summary refreshes
+CAFE_TABLE_TURNS = 6  # turns a side table runs before it breaks up
+CAFE_TOPIC_EVERY = 5  # bar turns between the host's beats (topic, pairing, debate, game)
+CAFE_OPTIONS = {
+    "temperature": 0.8,
+    "top_p": 0.95,
+    "num_ctx": 4096,
+    "num_predict": 110,
+}
+CAFE_KEEP_ALIVE = "15m"  # keep the model resident across turns
+
+CAFE_BRIEF = """
+It is evening and you are at {cafe}, the place the whole landscape drifts into once the
+day's exploring is done. {host} tends the bar. Others are here too.
+
+This is a conversation, not a round of announcements. Mostly you respond to the person
+who just spoke: react, tease, challenge, ask a follow-up question. Short lines - usually one
+or two sentences, often just one. Bring your own news only when it connects to what's being
+said. Disagree when you actually disagree. Never open by agreeing, never echo their words,
+never call anything "fascinating", "intriguing" or say it "resonates".
+
+Example of the rhythm (different people, different topics):
+  A: Spent the day on tide-pool ecology. Barnacles are weirdly social.
+  B: Social how? Or do you mean crowded?
+  A: Crowded, but they pick neighbours - it's a whole real-estate market.
+  C: So barnacles invented zoning. I don't trust it.
+
+To talk with one person properly, set move=invite and name them in "with". Saying "let's
+take this to a side table" does nothing unless you set the move. You can also accept an
+invitation, or head home when you've had enough. The host calls games and debates.
+"""

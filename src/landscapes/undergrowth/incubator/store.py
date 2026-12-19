@@ -227,6 +227,17 @@ class Store:
             ).fetchone()
         return dict(row) if row else None
 
+    def last_cafe_memory(self, agent_id) -> dict | None:
+        """What this agent took away from its most recent evening at the cafe."""
+        try:
+            row = self.conn.execute(
+                "SELECT * FROM cafe_memories WHERE agent_id=? ORDER BY day DESC LIMIT 1",
+                (agent_id,),
+            ).fetchone()
+        except sqlite3.OperationalError:  # cafe has never run against this database
+            return None
+        return dict(row) if row else None
+
     def recent_journals(self, agent_id, limit=5) -> list[dict]:
         rows = self.conn.execute(
             "SELECT * FROM journal WHERE agent_id=? ORDER BY day DESC LIMIT ?",
