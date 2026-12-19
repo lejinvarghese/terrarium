@@ -22,7 +22,7 @@ import ollama
 
 from src.core.goals import GoalGenerator
 from src.core.gpu_lock import gpu_lock
-from src.landscapes.undergrowth.incubator import prompts
+from src.landscapes.undergrowth.incubator import conversations, prompts
 from src.landscapes.undergrowth.incubator.agents import agent_registry
 from src.landscapes.undergrowth.incubator.config import (
     DEFAULT_EPISODE_STEPS,
@@ -69,7 +69,11 @@ def _build_chat_prompt(cfg: dict, delivery: str | None = None, extra: str = "") 
 
 
 def _build_kickoff(
-    objective: str, carry: dict | None, inbox: list[dict], evening: dict | None = None
+    objective: str,
+    carry: dict | None,
+    inbox: list[dict],
+    evening: dict | None = None,
+    told: list[str] | None = None,
 ) -> str:
     parts = [f"Today's exploration goal: {objective}"]
     if carry:
@@ -86,6 +90,8 @@ def _build_kickoff(
             f"  - {m['from_name']} ({m['from_agent']}): {m['content']}" for m in inbox
         )
         parts.append(f"\nNotes waiting for you:\n{notes}")
+    if told:
+        parts.append(conversations.as_background(told))
     parts.append("\nBegin exploring now. Reach for a tool on your very first move.")
     return "\n".join(parts)
 
@@ -276,7 +282,9 @@ def converse(
     history = [
         {
             "role": "system",
-            "content": _build_chat_prompt(cfg, delivery, context) + _background(carry),
+            "content": _build_chat_prompt(cfg, delivery, context)
+            + _background(carry)
+            + conversations.as_background(conversations.told_recently(agent_id, query=message)),
         },
         *_prior_turns(past),
         {"role": "user", "content": message},
@@ -337,7 +345,13 @@ def run_episode(
         {"role": "system", "content": _build_system_prompt(cfg, delivery)},
         {
             "role": "user",
-            "content": _build_kickoff(objective, carry, inbox, store.last_cafe_memory(agent_id)),
+            "content": _build_kickoff(
+                objective,
+                carry,
+                inbox,
+                store.last_cafe_memory(agent_id),
+                conversations.told_recently(agent_id),
+            ),
         },
     ]
 
