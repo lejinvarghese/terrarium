@@ -199,3 +199,17 @@ To talk with one person properly, set move=invite and name them in "with". Sayin
 take this to a side table" does nothing unless you set the move. You can also accept an
 invitation, or head home when you've had enough. The host calls games and debates.
 """
+
+
+# ---------------------------------------------------------------------------
+# The council - how the synths decide what to build next in the landscape
+# ---------------------------------------------------------------------------
+COUNCIL_MIN_AYES = 3  # a motion needs at least this many backers, proposer included
+COUNCIL_OPTIONS = {"temperature": 0.9, "top_p": 0.95, "num_ctx": 4096, "num_predict": 200}
+COUNCIL_BRIEF = """
+The landscape you all live in is a map of hexagonal cells, and the synths build it together,
+one cell at a time. Every cell has its own name and its own purpose; no two do the same job.
+Cells can be anything: gardens, groves, still water, workshops, observatories, sanctuaries,
+arenas, strange laboratories, cybernetic portals to other parts of the landscape. Be bold,
+specific and a little futuristic. A cell is built only if most of the room backs it.
+"""

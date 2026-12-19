@@ -17,6 +17,7 @@ from src.landscapes.undergrowth.incubator.config import (
     CAFE_HOST,
     CAFE_NAME,
     CONVERSATION_BRIEF,
+    COUNCIL_BRIEF,
     DELIVERY_DISCORD,
     DELIVERY_TELEGRAM,
     LANDSCAPE_INSTRUCTIONS,
@@ -26,6 +27,7 @@ from src.landscapes.undergrowth.incubator.config import (
 EXPLORE = "explore"
 CHAT = "chat"
 CAFE = "cafe"
+COUNCIL = "council"
 
 DELIVERY = {
     "telegram": DELIVERY_TELEGRAM,
@@ -40,6 +42,8 @@ def _task_layer(cfg: dict, task: str) -> list[str]:
         return [cfg["drive"], LANDSCAPE_INSTRUCTIONS, TOOL_INSTRUCTIONS]
     if task == CAFE:
         return [CAFE_BRIEF.format(cafe=CAFE_NAME, host=CAFE_HOST)]
+    if task == COUNCIL:
+        return [COUNCIL_BRIEF]
     return [CONVERSATION_BRIEF]
 
 

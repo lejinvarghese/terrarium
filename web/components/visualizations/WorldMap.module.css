@@ -1,0 +1,223 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  font-family: var(--font-mono);
+}
+.wide {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(8, 10, 12, 0.97);
+  padding: 1.2rem 2rem;
+  overflow-y: auto;
+}
+.bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.stat {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  color: #ebfa1d;
+}
+.btn {
+  background: rgba(30, 30, 30, 0.7);
+  color: #ccc;
+  border: 1px solid rgba(235, 250, 29, 0.25);
+  border-radius: 0;
+  padding: 0.25rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.btn:hover {
+  border-color: #ebfa1d;
+  color: #ebfa1d;
+}
+.stage {
+  position: relative;
+}
+.svg {
+  width: 100%;
+  height: auto;
+  max-height: 78vh;
+  display: block;
+}
+.wide .svg {
+  max-height: 70vh;
+}
+
+.cell {
+  cursor: default;
+}
+.link {
+  cursor: pointer;
+}
+.wildCell {
+  fill: rgba(255, 255, 255, 0.015);
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 0.6;
+  stroke-dasharray: 2 3;
+}
+.edgeCell {
+  fill: rgba(235, 250, 29, 0.03);
+  stroke: rgba(235, 250, 29, 0.35);
+  stroke-width: 0.7;
+  stroke-dasharray: 3 2;
+}
+.wild:hover .wildCell,
+.wild:hover .edgeCell {
+  stroke: rgba(0, 255, 242, 0.7);
+  fill: rgba(0, 255, 242, 0.06);
+}
+.plus {
+  stroke: rgba(235, 250, 29, 0.6);
+  stroke-width: 0.8;
+  fill: none;
+  pointer-events: none;
+}
+.builtCell {
+  fill-opacity: 0.12;
+  stroke-width: 1.1;
+  stroke-opacity: 0.9;
+  transition: fill-opacity 0.2s;
+}
+.cell:not(.wild):hover .builtCell {
+  fill-opacity: 0.3;
+  stroke-width: 1.8;
+}
+.glyph {
+  fill: none;
+  stroke-width: 1.1;
+  pointer-events: none;
+}
+.plate {
+  fill: rgba(5, 8, 10, 0.72);
+  pointer-events: none;
+}
+.label {
+  fill: #e8f6f4;
+  font-family: var(--font-mono);
+  font-size: 5.2px;
+  letter-spacing: 0.1em;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.rising .builtCell {
+  stroke-dasharray: 4 3;
+  animation: build 1.4s linear infinite;
+}
+@keyframes build {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+.mine {
+  fill: none;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px currentColor);
+  pointer-events: none;
+  animation: breathe 2.4s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+.district {
+  fill: none;
+  stroke: rgba(0, 255, 242, 0.32);
+  stroke-width: 1.6;
+  stroke-linecap: square;
+  pointer-events: none;
+}
+.flow {
+  fill: none;
+  stroke: rgba(0, 255, 242, 0.55);
+  stroke-width: 0.8;
+  stroke-dasharray: 1 7;
+  pointer-events: none;
+  animation: pulse 2.4s linear infinite;
+}
+@keyframes pulse {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.card {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: min(280px, 46%);
+  background: rgba(8, 12, 14, 0.94);
+  border: 1px solid rgba(0, 255, 242, 0.35);
+  pointer-events: none;
+}
+.cardSmall {
+  padding: 0.7rem;
+}
+.cardImg {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+}
+.cardBody {
+  padding: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.cardName {
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: bold;
+}
+.cardMeta {
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8aa;
+}
+.cardText {
+  font-size: 0.72rem;
+  color: #ddd;
+  line-height: 1.45;
+}
+.cardDim {
+  font-size: 0.66rem;
+  color: #889;
+  line-height: 1.45;
+}
+
+.motions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.motionsTitle {
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: #ebfa1d;
+}
+.motion {
+  font-size: 0.72rem;
+  color: #ccc;
+  border-left: 2px solid rgba(255, 255, 255, 0.08);
+  padding-left: 0.7rem;
+}
+.carried {
+  color: #06d6a0;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+}
+.rejected {
+  color: #ff4d8d;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+}

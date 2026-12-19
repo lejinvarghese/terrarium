@@ -1,0 +1,455 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import { NODE_COLORS } from "./NetworkGraph";
+import styles from "./WorldMap.module.css";
+
+interface Agent {
+  agent_id: string;
+  agent_name: string;
+}
+interface Cell {
+  q: number;
+  r: number;
+  district: number;
+  status: "wild" | "rising" | "built";
+  name: string | null;
+  kind: string | null;
+  purpose: string | null;
+  blurb: string | null;
+  image: string | null;
+  founders: string[];
+  founded: string | null;
+}
+interface Vote {
+  agent: string;
+  vote: "aye" | "nay";
+  reason: string;
+}
+interface Proposal {
+  id: number;
+  day: string;
+  proposer: string;
+  name: string;
+  kind: string;
+  purpose: string;
+  votes: Vote[];
+  outcome: "carried" | "rejected" | "void";
+}
+interface District {
+  id: number;
+  name: string;
+}
+export type CellTab = "messages" | "journals" | "cafe";
+
+const SIZE = 34; // hex radius in map units
+const POLL_MS = 30000;
+const SQ3 = Math.sqrt(3);
+
+// What each kind of cell looks like: a colour, and a small line glyph.
+const KINDS: Record<string, { color: string; glyph: string }> = {
+  social: { color: "#EBFA1D", glyph: "M-6 -5H6L4 6H-4Z M-3 -8V-5 M3 -8V-5" },
+  comms: {
+    color: "#00FFF2",
+    glyph: "M0 7V-2 M-5 -2A5 5 0 0 1 5 -2 M-8 -4A8 8 0 0 1 8 -4",
+  },
+  archive: { color: "#B565D8", glyph: "M-6 -7H6V7H-6Z M-6 -2H6 M-6 3H6" },
+  garden: { color: "#06D6A0", glyph: "M-6 6Q-6 -6 6 -6Q6 6 -6 6 M-6 6L2 -2" },
+  grove: { color: "#5BE37D", glyph: "M0 -8L6 0H-6Z M0 -2L7 6H-7Z" },
+  water: {
+    color: "#6EA8FF",
+    glyph: "M-8 -3Q-4 -7 0 -3T8 -3 M-8 3Q-4 -1 0 3T8 3",
+  },
+  workshop: { color: "#FF6B35", glyph: "M-7 7L3 -3 M0 -7H8V1H0Z" },
+  lab: { color: "#FF4D8D", glyph: "M-2 -8V-2L-7 7H7L2 -2V-8 M-3 -8H3" },
+  observatory: { color: "#8FA8FF", glyph: "M-7 5A7 7 0 0 1 7 5Z M3 -2L8 -8" },
+  portal: {
+    color: "#E040FB",
+    glyph: "M0 -8A8 8 0 1 0 0.01 -8 M0 -3A3 3 0 1 0 0.01 -3",
+  },
+  sanctuary: { color: "#F2E2B8", glyph: "M0 -8L7 6H-7Z M0 0V3" },
+  arena: { color: "#FFB020", glyph: "M-8 0L-4 -6H4L8 0L4 6H-4Z M-3 0H3" },
+};
+const FALLBACK = { color: "#9aa", glyph: "M-6 -6H6V6H-6Z" };
+
+const EDGE_OF: Record<string, number> = {
+  "1,0": 0,
+  "0,1": 1,
+  "-1,1": 2,
+  "-1,0": 3,
+  "0,-1": 4,
+  "1,-1": 5,
+};
+
+const centre = (q: number, r: number) => ({
+  x: SIZE * 1.5 * q,
+  y: SIZE * SQ3 * (r + q / 2),
+});
+const corner = (cx: number, cy: number, i: number, s = SIZE) => {
+  const a = (Math.PI / 3) * i;
+  return [cx + s * Math.cos(a), cy + s * Math.sin(a)] as const;
+};
+const hexPoints = (cx: number, cy: number, s = SIZE) =>
+  Array.from({ length: 6 }, (_, i) => corner(cx, cy, i, s).join(",")).join(" ");
+const key = (q: number, r: number) => `${q},${r}`;
+
+export default function WorldMap({
+  agents,
+  selectedAgent,
+  onOpenCell,
+}: {
+  agents: Agent[];
+  selectedAgent: string | null;
+  onOpenCell: (tab: CellTab) => void;
+}) {
+  const [cells, setCells] = useState<Cell[]>([]);
+  const [districts, setDistricts] = useState<District[]>([]);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [hover, setHover] = useState<Cell | null>(null);
+  const [wide, setWide] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/incubator/world", {
+          credentials: "same-origin",
+        });
+        if (!res.ok || !live) return;
+        const data = await res.json();
+        setCells(data.cells || []);
+        setDistricts(data.districts || []);
+        setProposals(data.proposals || []);
+      } catch {}
+    };
+    load();
+    const t = setInterval(load, POLL_MS);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, []);
+
+  const byKey = useMemo(
+    () => new Map(cells.map((c) => [key(c.q, c.r), c])),
+    [cells],
+  );
+  const agentColor = (id: string) => {
+    const i = agents.findIndex((a) => a.agent_id === id);
+    return NODE_COLORS[(i < 0 ? 0 : i) % NODE_COLORS.length];
+  };
+  const agentName = (id: string) =>
+    agents.find((a) => a.agent_id === id)?.agent_name || id;
+  const districtName = (id: number) =>
+    districts.find((d) => d.id === id)?.name || `District ${id}`;
+
+  const frontier = useMemo(() => {
+    const open = new Set<string>();
+    cells
+      .filter((c) => c.status !== "wild")
+      .forEach((c) =>
+        Object.keys(EDGE_OF).forEach((d) => {
+          const [dq, dr] = d.split(",").map(Number);
+          const n = byKey.get(key(c.q + dq, c.r + dr));
+          if (n && n.status === "wild") open.add(key(n.q, n.r));
+        }),
+      );
+    return open;
+  }, [cells, byKey]);
+
+  const box = useMemo(() => {
+    const pts = cells.map((c) => centre(c.q, c.r));
+    if (!pts.length) return { x: 0, y: 0, w: 100, h: 100 };
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    const pad = SIZE * 1.3;
+    const x = Math.min(...xs) - pad;
+    const y = Math.min(...ys) - pad;
+    return {
+      x,
+      y,
+      w: Math.max(...xs) + pad - x,
+      h: Math.max(...ys) + pad - y,
+    };
+  }, [cells]);
+  const view = `${box.x} ${box.y} ${box.w} ${box.h}`;
+
+  const borders = useMemo(() => {
+    const lines: string[] = [];
+    cells.forEach((c) => {
+      const { x, y } = centre(c.q, c.r);
+      Object.entries(EDGE_OF).forEach(([d, edge]) => {
+        const [dq, dr] = d.split(",").map(Number);
+        const n = byKey.get(key(c.q + dq, c.r + dr));
+        if (n && n.district === c.district) return;
+        const [ax, ay] = corner(x, y, edge);
+        const [bx, by] = corner(x, y, edge + 1);
+        lines.push(`M${ax} ${ay}L${bx} ${by}`);
+      });
+    });
+    return lines.join("");
+  }, [cells, byKey]);
+
+  const links = useMemo(() => {
+    const out: { id: string; d: string }[] = [];
+    const placed = cells.filter((c) => c.status === "built");
+    placed.forEach((c) =>
+      [
+        [1, 0],
+        [0, 1],
+        [-1, 1],
+      ].forEach(([dq, dr]) => {
+        const n = byKey.get(key(c.q + dq, c.r + dr));
+        if (n && n.status === "built") {
+          const a = centre(c.q, c.r);
+          const b = centre(n.q, n.r);
+          out.push({
+            id: `${c.q},${c.r}-${n.q},${n.r}`,
+            d: `M${a.x} ${a.y}L${b.x} ${b.y}`,
+          });
+        }
+      }),
+    );
+    return out;
+  }, [cells, byKey]);
+
+  const builtCount = cells.filter((c) => c.status === "built").length;
+  const risingCount = cells.filter((c) => c.status === "rising").length;
+
+  const open = (c: Cell) => {
+    if (c.status === "wild") return;
+    const tab: Record<string, CellTab> = {
+      Intercom: "messages",
+      Journals: "journals",
+      Quarks: "cafe",
+    };
+    if (c.name && tab[c.name]) onOpenCell(tab[c.name]);
+  };
+
+  const shown = hover;
+  const hoverPos = shown ? centre(shown.q, shown.r) : null;
+  const cardStyle = hoverPos
+    ? (() => {
+        const fx = (hoverPos.x - box.x) / box.w;
+        const fy = (hoverPos.y - box.y) / box.h;
+        const top = `${Math.min(Math.max(fy * 100 - 12, 0), 48)}%`;
+        return fx > 0.5
+          ? { top, left: `${Math.max(fx * 100 - 38, 2)}%`, right: "auto" }
+          : { top, left: `${fx * 100 + 14}%`, right: "auto" };
+      })()
+    : undefined;
+
+  return (
+    <div className={`${styles.root} ${wide ? styles.wide : ""}`}>
+      <div className={styles.bar}>
+        <span className={styles.stat}>
+          {builtCount} / {cells.length} CELLS BUILT
+          {risingCount > 0 ? ` · ${risingCount} RISING` : ""}
+        </span>
+        <button className={styles.btn} onClick={() => setWide(!wide)}>
+          {wide ? "CLOSE" : "EXPAND"}
+        </button>
+      </div>
+
+      <div className={styles.stage}>
+        <svg
+          viewBox={view}
+          className={styles.svg}
+          role="img"
+          aria-label="Landscape map"
+        >
+          <defs>
+            {cells
+              .filter((c) => c.image)
+              .map((c) => {
+                const { x, y } = centre(c.q, c.r);
+                return (
+                  <clipPath id={`clip-${c.q}-${c.r}`} key={key(c.q, c.r)}>
+                    <polygon points={hexPoints(x, y, SIZE - 2)} />
+                  </clipPath>
+                );
+              })}
+          </defs>
+
+          {cells.map((c) => {
+            const { x, y } = centre(c.q, c.r);
+            const kind = (c.kind && KINDS[c.kind]) || FALLBACK;
+            const wild = c.status === "wild";
+            const mine = selectedAgent && c.founders.includes(selectedAgent);
+            return (
+              <g
+                key={key(c.q, c.r)}
+                className={`${styles.cell} ${wild ? styles.wild : ""} ${
+                  c.status === "rising" ? styles.rising : ""
+                } ${!wild && c.name && ["Intercom", "Journals", "Quarks"].includes(c.name) ? styles.link : ""}`}
+                onMouseEnter={() => setHover(c)}
+                onMouseLeave={() => setHover(null)}
+                onClick={() => open(c)}
+              >
+                <polygon
+                  points={hexPoints(x, y, SIZE - 1.5)}
+                  className={
+                    wild
+                      ? frontier.has(key(c.q, c.r))
+                        ? styles.edgeCell
+                        : styles.wildCell
+                      : styles.builtCell
+                  }
+                  style={
+                    wild ? undefined : { stroke: kind.color, fill: kind.color }
+                  }
+                />
+                {!wild && c.image && (
+                  <image
+                    href={c.image}
+                    x={x - SIZE}
+                    y={y - SIZE}
+                    width={SIZE * 2}
+                    height={SIZE * 2}
+                    preserveAspectRatio="xMidYMid slice"
+                    clipPath={`url(#clip-${c.q}-${c.r})`}
+                    opacity={c.status === "rising" ? 0.45 : 0.9}
+                  />
+                )}
+                {!wild && !c.image && (
+                  <path
+                    d={kind.glyph}
+                    transform={`translate(${x} ${y - 4}) scale(1.5)`}
+                    className={styles.glyph}
+                    style={{ stroke: kind.color }}
+                  />
+                )}
+                {!wild && (
+                  <>
+                    <rect
+                      x={x - SIZE * 0.78}
+                      y={y + SIZE * 0.4}
+                      width={SIZE * 1.56}
+                      height={SIZE * 0.34}
+                      className={styles.plate}
+                    />
+                    <text x={x} y={y + SIZE * 0.64} className={styles.label}>
+                      {(c.name || "").toUpperCase()}
+                    </text>
+                  </>
+                )}
+                {frontier.has(key(c.q, c.r)) && (
+                  <path
+                    d="M-3 0H3M0 -3V3"
+                    transform={`translate(${x} ${y})`}
+                    className={styles.plus}
+                  />
+                )}
+                {mine && (
+                  <polygon
+                    points={hexPoints(x, y, SIZE + 1)}
+                    className={styles.mine}
+                    style={{ stroke: agentColor(selectedAgent as string) }}
+                  />
+                )}
+              </g>
+            );
+          })}
+
+          <path d={borders} className={styles.district} />
+          {links.map((l) => (
+            <path key={l.id} d={l.d} className={styles.flow} />
+          ))}
+        </svg>
+
+        {shown && hoverPos && shown.status !== "wild" && (
+          <div className={styles.card} style={cardStyle}>
+            {shown.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={shown.image} alt="" className={styles.cardImg} />
+            )}
+            <div className={styles.cardBody}>
+              <div
+                className={styles.cardName}
+                style={{
+                  color: (shown.kind && KINDS[shown.kind]?.color) || "#fff",
+                }}
+              >
+                {shown.name}
+              </div>
+              <div className={styles.cardMeta}>
+                {shown.kind} · {districtName(shown.district)}
+                {shown.status === "rising" ? " · RISING" : ""}
+              </div>
+              <div className={styles.cardText}>{shown.purpose}</div>
+              {shown.blurb && (
+                <div className={styles.cardDim}>{shown.blurb}</div>
+              )}
+              <div className={styles.cardMeta}>
+                {shown.founders.length > 0
+                  ? shown.founders.map((f) => (
+                      <span
+                        key={f}
+                        style={{ color: agentColor(f), marginRight: 8 }}
+                      >
+                        ● {agentName(f)}
+                      </span>
+                    ))
+                  : "FOUNDING CELL"}
+                {shown.founded && shown.founded !== "origin"
+                  ? ` · ${shown.founded}`
+                  : ""}
+              </div>
+            </div>
+          </div>
+        )}
+        {shown && shown.status === "wild" && (
+          <div
+            className={`${styles.card} ${styles.cardSmall}`}
+            style={cardStyle}
+          >
+            <div className={styles.cardName}>
+              {frontier.has(key(shown.q, shown.r))
+                ? "OPEN GROUND"
+                : "UNCLAIMED"}
+            </div>
+            <div className={styles.cardMeta}>
+              {districtName(shown.district)}
+            </div>
+            <div className={styles.cardDim}>
+              {frontier.has(key(shown.q, shown.r))
+                ? "Next to settled cells. The synths can vote to build here."
+                : "Out of reach until its neighbours are built."}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className={styles.motions}>
+        <div className={styles.motionsTitle}>COUNCIL MOTIONS</div>
+        {proposals.length === 0 && (
+          <div className={styles.cardDim}>
+            No motions yet. The synths table one at the end of each evening at
+            Quarks.
+          </div>
+        )}
+        {proposals.map((p) => {
+          const ayes = p.votes.filter((v) => v.vote === "aye").length;
+          return (
+            <div key={p.id} className={styles.motion}>
+              <span
+                className={
+                  p.outcome === "carried" ? styles.carried : styles.rejected
+                }
+              >
+                {p.outcome === "carried" ? "CARRIED" : "REJECTED"} {ayes}–
+                {p.votes.length - ayes}
+              </span>
+              <b> {p.name.toUpperCase()}</b>
+              <span className={styles.cardDim}>
+                {" "}
+                · {agentName(p.proposer)} · {p.day}
+              </span>
+              <div className={styles.cardDim}>{p.purpose}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

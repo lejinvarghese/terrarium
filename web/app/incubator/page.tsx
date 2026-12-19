@@ -10,6 +10,7 @@ import Navigation from "@/components/navigation/Navigation";
 import SecureAccessModal from "@/components/ui/SecureAccessModal";
 import NetworkGraph from "@/components/visualizations/NetworkGraph";
 import CafeView from "@/components/visualizations/CafeView";
+import WorldMap from "@/components/visualizations/WorldMap";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
@@ -182,9 +183,9 @@ export default function IncubatorPage() {
 
   const [hover, setHover] = useState<HoverState>(null);
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"messages" | "journals" | "cafe">(
-    "messages",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "messages" | "journals" | "cafe" | "world"
+  >("world");
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -401,6 +402,12 @@ export default function IncubatorPage() {
           <div className={styles.panelFeed}>
             <div className={styles.feedTabs}>
               <button
+                className={`${styles.feedTab} ${activeTab === "world" ? styles.active : ""}`}
+                onClick={() => setActiveTab("world")}
+              >
+                Landscape
+              </button>
+              <button
                 className={`${styles.feedTab} ${activeTab === "messages" ? styles.active : ""}`}
                 onClick={() => setActiveTab("messages")}
               >
@@ -444,6 +451,14 @@ export default function IncubatorPage() {
                   </div>
                 ))}
               </div>
+            )}
+
+            {activeTab === "world" && (
+              <WorldMap
+                agents={agents}
+                selectedAgent={selectedAgent}
+                onOpenCell={setActiveTab}
+              />
             )}
 
             {activeTab === "cafe" && (

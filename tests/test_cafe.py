@@ -26,7 +26,7 @@ class Script:
         self.n = 0
         self.calls = 0
 
-    def __call__(self, model, messages, schema=None):
+    def __call__(self, model, messages, schema=None, options=None):
         self.calls += 1
         if schema and "follow_up" in schema["properties"]:
             return json.dumps({"memory": "A good night.", "follow_up": "ambient radio"})

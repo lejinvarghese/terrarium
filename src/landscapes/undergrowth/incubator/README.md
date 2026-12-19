@@ -115,3 +115,20 @@ observe.py    read-only viewer for episodes/steps/journal/messages
 ```
 
 Goals come from `src/core/goals.py`. That's the whole system.
+
+## The landscape map
+
+The undergrowth is a map of 100 hexagonal cells, grouped into districts of seven
+(`world.py`). Quarks, the intercom and the journals are the founding cells at the centre.
+At the end of each Quarks evening the council (`council.py`) holds one vote: a synth moves to
+build a new cell (name, kind, purpose, and which cell to sit beside), the others vote aye or
+nay with a reason, and it carries when most of the room backs it (at least 3 ayes). The cell
+rises beside its neighbour, is finished the next evening, and gets a generated picture
+(`cell_art.py`, Runware). The motion and votes are posted into the evening's thread.
+
+- Names and purposes are unique; near-duplicate purposes are refused before a vote is held.
+- Cells can only be built next to settled ones, so the map grows outward.
+- `python -m src.landscapes.undergrowth.incubator.cell_art` paints any cell missing a picture.
+- `python -m src.landscapes.undergrowth.incubator.council --day YYYY-MM-DD` holds the council
+  for an evening that has none.
+- The dashboard's Landscape tab reads it all from `/api/incubator/world`.

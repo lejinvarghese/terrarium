@@ -33,7 +33,7 @@ import click
 import ollama
 
 from src.core.gpu_lock import gpu_lock
-from src.landscapes.undergrowth.incubator import prompts
+from src.landscapes.undergrowth.incubator import cell_art, prompts
 from src.landscapes.undergrowth.incubator.agents import agent_registry
 from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
 from src.landscapes.undergrowth.incubator.config import (
@@ -53,6 +53,8 @@ from src.landscapes.undergrowth.incubator.config import (
     LANDSCAPE_NAME,
     MODEL_NAME,
 )
+from src.landscapes.undergrowth.incubator.council import Council
+from src.landscapes.undergrowth.incubator.world import World
 
 log = logging.getLogger("cafe")
 
@@ -65,6 +67,9 @@ STARTERS = [
     "Name something everyone here is wrong about. Gently.",
     "What do you do when you're stuck?",
     "What's one thing about this place you'd change?",
+    "If we built one new place in this landscape tonight, what would it be, and why?",
+    "What does this landscape still lack - somewhere to be, make or wander?",
+    "Describe a place you wish existed here, in one sentence. Make it strange.",
 ]
 ANGLES = [
     ("ask them one pointed question about what they said", 25),
@@ -98,14 +103,16 @@ REFLECTION_SCHEMA = {
 # --------------------------------------------------------------------------- #
 # Model call - the only place the cafe touches Ollama
 # --------------------------------------------------------------------------- #
-def llm_chat(model: str, messages: list[dict], schema: dict | None = None) -> str:
+def llm_chat(
+    model: str, messages: list[dict], schema: dict | None = None, options: dict | None = None
+) -> str:
     """One generation, taken under the GPU lock so chats can interleave between turns."""
     with gpu_lock():
         resp = ollama.chat(
             model=model,
             messages=messages,
             format=schema,
-            options=CAFE_OPTIONS,
+            options=options or CAFE_OPTIONS,
             keep_alive=CAFE_KEEP_ALIVE,
         )
     return (resp["message"].get("content") or "").strip()
@@ -814,9 +821,30 @@ class Cafe:
             if self._take_turn(*pick):
                 self._finish_turn()
 
+    def _council(self, present: list[str]) -> None:
+        """The room votes on a new cell for the map. Never allowed to break the evening."""
+        try:
+            world = World(self.store)
+            for name in world.settle(self._day):
+                self._host(f"{name} is finished and open to everyone.")
+            council = Council(world, self.chat, self.model, self.rng)
+            result = council.convene(
+                self.sid,
+                self._day,
+                present,
+                self.summary,
+                say=lambda agent, text: self._say(agent, text, None, None),
+                host=self._host,
+            )
+            if result and result["cell"]:
+                cell_art.paint(world, {**result["cell"], **result["motion"]})
+        except Exception:
+            log.exception("council failed")
+
     def _close_evening(self, sid: int, present: list[str], absent: list[str]) -> None:
         for tid in list(self.tables):
             self._close_table(tid)
+        self._council(present)
         self._host(f"{CAFE_HOST} stacks the glasses. {CAFE_NAME} closes for the night.")
         self._refresh_summary_force()
         for agent in present:
