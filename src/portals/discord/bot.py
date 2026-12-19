@@ -337,7 +337,8 @@ async def bots_command(interaction: discord.Interaction) -> None:
     info = engine.get_all_bots_info()
     embed = discord.Embed(title="🌿 The Terrarium", color=color("system"))
     for name, description in info.items():
-        embed.add_field(name=display_name(name), value=description[:200], inline=False)
+        if name in known_agents():  # skips the template bot
+            embed.add_field(name=display_name(name), value=description[:200], inline=False)
     for card in synths.profiles():
         focus = ", ".join(card["interests"][:3])
         embed.add_field(
