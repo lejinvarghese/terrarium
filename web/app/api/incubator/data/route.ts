@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
     const journals = db.prepare(`
       SELECT agent_id, day, summary
       FROM journal
-      ORDER BY day DESC, id DESC
+      ORDER BY day DESC
       LIMIT 50
     `).all();
 
