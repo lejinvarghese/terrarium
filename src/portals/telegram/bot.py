@@ -170,7 +170,7 @@ async def bot_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
     if len(parts) < 2:
         await update.message.reply_text(
-            "Usage: /bot <name>\n" "Example: /bot anya\n\n" "Use /bots to see available bots."
+            "Usage: /bot <name>\nExample: /bot anya\n\nUse /bots to see available bots."
         )
         return
 
@@ -181,9 +181,7 @@ async def bot_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     # Validate bot (with user filtering)
     if bot_name not in claude_engine.list_bots(user_id=user_id):
         available = ", ".join(claude_engine.list_bots(user_id=user_id))
-        await update.message.reply_text(
-            f"❌ Bot '{bot_name}' not found.\n\n" f"Available: {available}"
-        )
+        await update.message.reply_text(f"❌ Bot '{bot_name}' not found.\n\nAvailable: {available}")
         return
 
     # Switch bot and clear old session
@@ -192,7 +190,7 @@ async def bot_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     session_manager.clear_session(user_id, bot_name)
 
     await update.message.reply_text(
-        f"✨ Connected to **{bot_name.title()}**\n" f"Starting fresh conversation.",
+        f"✨ Connected to **{bot_name.title()}**\nStarting fresh conversation.",
         parse_mode=ParseMode.MARKDOWN,
     )
 

@@ -11,6 +11,8 @@ that exploration reads from.
                   reader can poll with "give me everything after seq N"
   cafe_tables     side tables, with a digest posted back to the bar when they close
   cafe_memories   what each agent took away, read by its next exploration
+  cafe_mirror     how far each evening has been relayed to chat, so a restart
+                  neither repeats lines nor skips them
 """
 
 import json
@@ -61,6 +63,10 @@ CREATE TABLE IF NOT EXISTS cafe_memories (
     attended    INTEGER,
     summary     TEXT,
     PRIMARY KEY (agent_id, day)
+);
+CREATE TABLE IF NOT EXISTS cafe_mirror (
+    session_id  INTEGER PRIMARY KEY,
+    last_seq    INTEGER
 );
 """
 
@@ -151,6 +157,33 @@ class CafeStore(Store):
             args.append(table_id)
         rows = self.conn.execute(sql + " ORDER BY seq LIMIT ?", (*args, limit)).fetchall()
         return [dict(r) for r in rows]
+
+    # -- relaying to chat ---------------------------------------------------
+    def unmirrored(self, limit=20) -> list[dict]:
+        """The next posts, oldest first, that no chat channel has been shown yet."""
+        rows = self.conn.execute(
+            "SELECT p.* FROM cafe_posts p LEFT JOIN cafe_mirror m ON m.session_id=p.session_id "
+            "WHERE p.seq > COALESCE(m.last_seq, 0) ORDER BY p.session_id, p.seq LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def mark_mirrored(self, session_id, seq) -> None:
+        self.conn.execute(
+            "INSERT INTO cafe_mirror (session_id, last_seq) VALUES (?,?) "
+            "ON CONFLICT(session_id) DO UPDATE SET last_seq=excluded.last_seq",
+            (session_id, seq),
+        )
+        self.conn.commit()
+
+    def skip_finished_evenings(self) -> None:
+        """Treat evenings already over as relayed, so switching a mirror on doesn't replay them."""
+        self.conn.execute(
+            "INSERT OR IGNORE INTO cafe_mirror (session_id, last_seq) "
+            "SELECT s.id, COALESCE((SELECT MAX(seq) FROM cafe_posts WHERE session_id=s.id), 0) "
+            "FROM cafe_sessions s WHERE s.status='done'"
+        )
+        self.conn.commit()
 
     # -- tables -------------------------------------------------------------
     def open_table(self, session_id, members, topic, opened_seq) -> int:

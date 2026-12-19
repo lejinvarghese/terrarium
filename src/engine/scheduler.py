@@ -7,9 +7,31 @@ import subprocess
 import sys
 import time
 import uuid
+from datetime import datetime
+from pathlib import Path
 
 import click
 import schedule
+
+# One JSON line per run, so anything else (the Discord /status, say) can tell what
+# last ran and whether it worked without scraping the console.
+RUN_LOG = Path(__file__).parent.parent.parent / "data" / "scheduler_runs.jsonl"
+
+
+def _record_run(name: str, started: datetime, returncode: int) -> None:
+    """Append one run to the log. Logging must never break a task."""
+    entry = {
+        "task": name,
+        "at": started.isoformat(timespec="seconds"),
+        "ok": returncode == 0,
+        "seconds": round((datetime.now() - started).total_seconds()),
+    }
+    try:
+        RUN_LOG.parent.mkdir(exist_ok=True)
+        with RUN_LOG.open("a") as f:
+            f.write(json.dumps(entry) + "\n")
+    except OSError as e:
+        click.secho(f"  ⚠️  Could not log run: {e}", fg="yellow")
 
 
 def run_command(name, command, description=None):
@@ -33,7 +55,9 @@ def run_command(name, command, description=None):
         click.secho(f"  🆔 Session: {session_id[:8]}...", fg="cyan", dim=True)
 
     # Execute command
+    started = datetime.now()
     result = subprocess.run(enhanced_command, shell=True, capture_output=True, text=True)
+    _record_run(name, started, result.returncode)
 
     if result.returncode == 0:
         click.secho("  ✨ Done", fg="green")

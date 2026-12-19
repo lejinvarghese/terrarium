@@ -12,8 +12,12 @@ from datetime import datetime
 from pathlib import Path
 
 from src.engine import memory_store
+from src.engine.scheduler import RUN_LOG
+from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
+from src.landscapes.undergrowth.incubator.config import LANDSCAPE_NAME
 from src.landscapes.undergrowth.incubator.store import Store
 from src.portals.core.personas import display_name
+from src.portals.discord import synths
 
 SCHEDULE_PATH = Path(__file__).parent.parent.parent.parent / "configs" / "schedule.json"
 SCHEDULER_PROCESS = "engine.scheduler|engine/scheduler"
@@ -59,6 +63,28 @@ def channel_sessions(sessions, channel_id: int) -> str:
     )
 
 
+def last_runs(limit: int = 3000) -> dict[str, dict]:
+    """The latest logged run of each task, by task name."""
+    try:
+        lines = RUN_LOG.read_text().splitlines()[-limit:]
+    except OSError:
+        return {}
+    latest: dict[str, dict] = {}
+    for line in lines:  # oldest first, so later runs overwrite earlier ones
+        try:
+            run = json.loads(line)
+            latest[run["task"]] = run
+        except (ValueError, KeyError):
+            continue
+    return latest
+
+
+def _ran(run: dict | None) -> str:
+    if not run:
+        return ""
+    return f" · {'✅' if run['ok'] else '❌'} {ago(run['at'])}"
+
+
 def scheduler_status() -> str:
     """Whether the engine is alive, and what it runs today."""
     alive = subprocess.run(
@@ -73,19 +99,29 @@ def scheduler_status() -> str:
 
     today = datetime.now().strftime("%A").lower()
     due = [t for t in tasks if "day" in t["schedule"] or today in t["schedule"]]
-    lines = [f"• {t['name']} — {t['schedule'].removeprefix('every ')}" for t in due[:8]]
+    runs = last_runs()
+    lines = [
+        f"• {t['name']} — {t['schedule'].removeprefix('every ')}{_ran(runs.get(t['name']))}"
+        for t in due[:8]
+    ]
     return f"{header} · {len(tasks)} tasks registered\n**Today:**\n" + (
         "\n".join(lines) or "Nothing scheduled today."
     )
 
 
-def agent_activity(limit: int = 8) -> str:
-    """The last thing each Claude agent recorded doing."""
+def agent_activity(agents: list[str], limit: int = 8) -> str:
+    """The last thing each of these Claude agents recorded doing.
+
+    Only the agents given count: the episodic store also holds entries under
+    ids that are not agents at all (tests, the system, synths that logged there
+    long ago), which would otherwise show up as stale "activity".
+    """
     memories = memory_store.get_all(category="episodic", limit=5000)
 
     latest: dict[str, dict] = {}
     for memory in memories:  # already newest first
-        latest.setdefault(memory.get("agent_id") or "system", memory)
+        if memory.get("agent_id") in agents:
+            latest.setdefault(memory["agent_id"], memory)
 
     ranked = sorted(latest.values(), key=lambda m: m["created_at"] or "", reverse=True)
     return "\n".join(
@@ -94,23 +130,47 @@ def agent_activity(limit: int = 8) -> str:
     )
 
 
-def incubator_activity(limit: int = 4) -> str:
-    """Each local agent's most recent completed exploration."""
+def incubator_activity() -> str:
+    """Each synth's most recent completed exploration, quiet ones included."""
     store = Store()
     try:
-        episodes = store.recent_episodes(limit=40)
+        lines = [_synth_line(store, card) for card in synths.profiles()]
+    finally:
+        store.close()
+    return "\n".join(lines)
+
+
+def _synth_line(store: Store, card: dict) -> str:
+    episodes = [e for e in store.recent_episodes(card["id"], limit=10) if e["summary"]]
+    if not episodes:
+        return f"{display_name(card['name'])} · no explorations yet"
+    e = episodes[0]
+    return (
+        f"{display_name(card['name'])} · {ago(e['ended_at'] or e['started_at'])} · "
+        f"{e['num_tool_calls'] or 0} tool calls\n-# {_trim(e['summary'], 70)}"
+    )
+
+
+def cafe_activity() -> str:
+    """The latest evening: who came, how it went, and whether it is still going."""
+    store = CafeStore()
+    try:
+        row = store.conn.execute(
+            "SELECT * FROM cafe_sessions WHERE landscape=? ORDER BY day DESC LIMIT 1",
+            (LANDSCAPE_NAME,),
+        ).fetchone()
+        if not row:
+            return "No evening yet."
+        session = dict(row)
+        said = store.conn.execute(
+            "SELECT COUNT(*) FROM cafe_posts WHERE session_id=? AND kind='say'", (session["id"],)
+        ).fetchone()[0]
     finally:
         store.close()
 
-    latest: dict[str, dict] = {}
-    for episode in episodes:  # already newest first
-        if episode["summary"]:
-            latest.setdefault(episode["agent_id"], episode)
-
-    if not latest:
-        return "No explorations yet."
-    return "\n".join(
-        f"{display_name(e['agent_name'])} · {ago(e['ended_at'] or e['started_at'])} · "
-        f"{e['num_tool_calls'] or 0} tool calls\n-# {_trim(e['summary'])}"
-        for e in list(latest.values())[:limit]
+    here = len(json.loads(session["attendees"]))
+    state = "🟢 open now" if session["status"] == "running" else ago(session["ended_at"])
+    return (
+        f"{session['day']} · {here} synths · {said} lines · {state}\n"
+        f"-# {_trim(session['summary'] or 'Still going.', 140)}"
     )

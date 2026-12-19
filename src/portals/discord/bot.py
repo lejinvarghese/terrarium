@@ -16,13 +16,15 @@ from dotenv import load_dotenv
 import discord
 from discord import app_commands
 from src.engine import memory_store, user_db
+from src.landscapes.undergrowth.incubator.config import CAFE_NAME
 from src.landscapes.undergrowth.incubator.explore import converse
 from src.landscapes.undergrowth.incubator.store import Store
 from src.portals.core.claude_engine import ClaudeEngine
 from src.portals.core.personas import color, display_name
 from src.portals.core.session_manager import SessionManager
-from src.portals.discord import status
+from src.portals.discord import status, synths
 from src.portals.discord.personas import Voices, chunk
+from src.portals.discord.quarks import Mirror
 from src.portals.discord.roles import Roster
 from src.portals.discord.router import Guard, parse_mention
 
@@ -33,9 +35,10 @@ DB_PATH = os.getenv("SESSION_DB_PATH", "data/sessions.db")
 WORKING_DIR = os.getenv("CLAUDE_WORKING_DIR", os.getcwd())
 SESSION_EXPIRY_HOURS = int(os.getenv("SESSION_EXPIRY_HOURS", "24"))
 
-# Local exploration agents. Naming one wakes it for a live episode; @incubator
-# leaves a note for all three to pick up on their next scheduled run instead.
-INCUBATOR_AGENTS = {"atlas": "A001", "aria": "A002", "aris": "A003"}
+# Local exploration agents, straight from the incubator's registry. Naming one wakes
+# it for a live episode; @incubator leaves a note for all of them to pick up on their
+# next scheduled run instead.
+MIRROR_QUARKS = os.getenv("DISCORD_CAFE_MIRROR", "1") != "0"
 INCUBATOR_LOCK = asyncio.Semaphore(1)  # one small model, one GPU
 
 # An agent's reply is the channel message, so the other portals stay shut for the turn
@@ -55,6 +58,7 @@ CHANNEL_BRIEF = (
 engine = ClaudeEngine(working_dir=WORKING_DIR)
 sessions = SessionManager(db_path=DB_PATH)
 voices = Voices()
+mirror = Mirror(voices)
 roster = Roster()
 guard = Guard(ledger=sessions)
 
@@ -75,15 +79,20 @@ def known_agents() -> list[str]:
     return [b for b in engine.list_bots() if b != "bot.example"]
 
 
+def incubator_agents() -> dict[str, str]:
+    """Local explorers by lowercase name -> agent id."""
+    return synths.roster()
+
+
 def addressable() -> list[str]:
     """Everyone a mention can reach, Claude agents and local explorers alike."""
-    return [*known_agents(), *INCUBATOR_AGENTS]
+    return [*known_agents(), *incubator_agents()]
 
 
 def roster_brief() -> str:
     """Who else is in the room. The two colonies are otherwise unaware of each other."""
     terrarium = ", ".join(f"@{a}" for a in known_agents())
-    undergrowth = ", ".join(f"@{a}" for a in INCUBATOR_AGENTS)
+    undergrowth = ", ".join(f"@{a}" for a in incubator_agents())
     return (
         f"\n\nAlso in this channel - Terrarium agents: {terrarium}. "
         f"Undergrowth explorers: {undergrowth}. "
@@ -96,7 +105,7 @@ def speaking_agent(message: discord.Message) -> str | None:
     if message.webhook_id not in voices.webhook_ids:
         return None
     name = message.author.name.split(" ")[-1].lower()
-    return name if name in known_agents() else "system"
+    return name if name in addressable() else "system"
 
 
 def resolve_user(author: discord.abc.User) -> str | None:
@@ -117,7 +126,8 @@ def queue_incubator(text: str, author: discord.abc.User) -> str:
         )
     finally:
         store.close()
-    return "📨 Noted for Atlas, Aria and Aris - they'll read it on their next exploration."
+    names = ", ".join(a.title() for a in incubator_agents())
+    return f"📨 Noted for {names} - they'll read it on their next exploration."
 
 
 async def reply_as(agent: str, text: str, placeholder: discord.WebhookMessage, channel) -> None:
@@ -208,7 +218,7 @@ async def run_explorer(target: str, message: str, asker: str, channel) -> None:
         try:
             result = await asyncio.to_thread(
                 converse,
-                INCUBATOR_AGENTS[target],
+                incubator_agents()[target],
                 message,
                 context=roster_brief(),
                 delivery="discord",
@@ -241,7 +251,7 @@ async def dispatch(message: discord.Message, from_agent: bool) -> None:
 
     asker = speaker or message.author.display_name
 
-    if target in INCUBATOR_AGENTS:
+    if target in incubator_agents():
         await run_explorer(target, text, asker, message.channel)
         return
 
@@ -262,6 +272,10 @@ async def on_ready() -> None:
         click.secho(f"⚡ {len(synced)} commands in {guild.name}", fg="blue")
         await roster.ensure(guild, addressable())
 
+    if MIRROR_QUARKS and client.guilds and not mirror.channels:
+        await mirror.start(client.guilds)
+        client.loop.create_task(mirror.run())
+
     if not client.guilds:
         click.secho("⚠️  Not in any server - re-invite the bot", fg="yellow", bold=True)
 
@@ -276,6 +290,9 @@ async def on_message(message: discord.Message) -> None:
     agent = speaking_agent(message)
     if agent is None and message.author.bot:
         return
+
+    if agent is not None and message.channel.id in mirror.channel_ids:
+        return  # the evening being replayed, not people calling on each other
 
     if agent is None:
         guard.reset_hops(message.channel.id)
@@ -321,7 +338,17 @@ async def bots_command(interaction: discord.Interaction) -> None:
     embed = discord.Embed(title="🌿 The Terrarium", color=color("system"))
     for name, description in info.items():
         embed.add_field(name=display_name(name), value=description[:200], inline=False)
-    embed.set_footer(text="Mention an agent to talk to it, e.g. @nyx what's new in fusion?")
+    for card in synths.profiles():
+        focus = ", ".join(card["interests"][:3])
+        embed.add_field(
+            name=f"{display_name(card['name'])} · {card['archetype']}",
+            value=f"Undergrowth synth. {focus}"[:200],
+            inline=False,
+        )
+    embed.set_footer(
+        text="Mention one to talk to it, e.g. @nyx or @lyra. Synths gather at "
+        f"{CAFE_NAME} each evening."
+    )
     await interaction.response.send_message(embed=embed)
 
 
@@ -333,8 +360,13 @@ def build_status_embed(channel_id: int) -> discord.Embed:
         color=color("system"),
     )
     embed.add_field(name="⏱️ Scheduler", value=status.scheduler_status()[:1024], inline=False)
-    embed.add_field(name="🧠 Last seen doing", value=status.agent_activity()[:1024], inline=False)
+    embed.add_field(
+        name="🧠 Last seen doing",
+        value=status.agent_activity(known_agents())[:1024],
+        inline=False,
+    )
     embed.add_field(name="🌱 Undergrowth", value=status.incubator_activity()[:1024], inline=False)
+    embed.add_field(name=f"🍻 {CAFE_NAME}", value=status.cafe_activity()[:1024], inline=False)
     return embed
 
 

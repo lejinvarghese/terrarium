@@ -109,8 +109,7 @@ class Store:
 
     def end_episode(self, episode_id, num_steps, num_tool_calls, summary) -> None:
         self.conn.execute(
-            "UPDATE episodes SET ended_at=?, num_steps=?, num_tool_calls=?, summary=? "
-            "WHERE id=?",
+            "UPDATE episodes SET ended_at=?, num_steps=?, num_tool_calls=?, summary=? WHERE id=?",
             (_now(), num_steps, num_tool_calls, summary, episode_id),
         )
         self.conn.commit()

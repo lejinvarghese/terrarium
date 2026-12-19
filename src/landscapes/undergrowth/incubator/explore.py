@@ -74,12 +74,12 @@ def _build_kickoff(
     parts = [f"Today's exploration goal: {objective}"]
     if carry:
         parts.append(
-            f"\nYesterday ({carry['day']}) you wrote in your journal:\n\"{carry['summary']}\"\n"
+            f'\nYesterday ({carry["day"]}) you wrote in your journal:\n"{carry["summary"]}"\n'
             "Continue from there — build on it, don't start over."
         )
     if evening:
         parts.append(
-            f"\nLast evening ({evening['day']}) at the cafe you took away:\n\"{evening['summary']}\""
+            f'\nLast evening ({evening["day"]}) at the cafe you took away:\n"{evening["summary"]}"'
         )
     if inbox:
         notes = "\n".join(
