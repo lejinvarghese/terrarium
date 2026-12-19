@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import styles from "./incubator.module.css";
 import Navigation from "@/components/navigation/Navigation";
 import SecureAccessModal from "@/components/ui/SecureAccessModal";
+import NetworkGraph from "@/components/visualizations/NetworkGraph";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
@@ -89,10 +90,17 @@ export default function IncubatorPage() {
     return Math.max(...toolStats.map((s) => s.count), 1);
   }, [toolStats]);
 
+  const totalToolCalls = useMemo(() => {
+    return toolStats.reduce((acc, curr) => acc + curr.count, 0);
+  }, [toolStats]);
+
   const displayedMessages = useMemo(() => {
     if (!selectedAgent) return messages;
     return messages.filter(
-      (m) => m.from_agent === selectedAgent || m.to_agent === selectedAgent,
+      (m) =>
+        m.from_agent === selectedAgent ||
+        m.to_agent.includes(selectedAgent) ||
+        m.to_agent.toLowerCase().includes("all"),
     );
   }, [messages, selectedAgent]);
 
@@ -159,16 +167,39 @@ export default function IncubatorPage() {
             <span className={styles.titlePrefix}>{"//"}</span>
             <b>incubator</b>
           </h1>
-          <div className={styles.statsHeader}>
-            <div className={styles.statItem}>
-              Active Agents <span>{agents.length}</span>
-            </div>
-            <div className={styles.statItem}>
-              Total Messages <span>{messages.length}+</span>
-            </div>
-          </div>
         </header>
 
+        {/* Top Section: Dashboard Cards & Network Graph */}
+        <div className={styles.dashboardSection}>
+          <div className={styles.summaryCards}>
+            <div className={styles.summaryCard}>
+              <div className={styles.cardLabel}>Active Agents</div>
+              <div className={styles.cardValue}>{agents.length}</div>
+            </div>
+            <div className={styles.summaryCard}>
+              <div className={styles.cardLabel}>Total Messages</div>
+              <div className={styles.cardValue}>{messages.length}+</div>
+            </div>
+            <div className={styles.summaryCard}>
+              <div className={styles.cardLabel}>Tool Telemetry</div>
+              <div className={styles.cardValue}>{totalToolCalls}</div>
+            </div>
+            <div className={styles.summaryCard}>
+              <div className={styles.cardLabel}>Landscapes</div>
+              <div className={styles.cardValue}>1</div>
+            </div>
+          </div>
+          <div className={styles.networkGraphWrapper}>
+            <NetworkGraph
+              agents={agents}
+              messages={messages}
+              selectedAgent={selectedAgent}
+              onSelectAgent={setSelectedAgent}
+            />
+          </div>
+        </div>
+
+        {/* Bottom Section: Roster and Feed */}
         <div className={styles.grid}>
           {/* Left Panel: Agents */}
           <div className={styles.panel}>
@@ -194,7 +225,7 @@ export default function IncubatorPage() {
           </div>
 
           {/* Center Panel: Activity Feed */}
-          <div className={styles.panel}>
+          <div className={styles.panelFeed}>
             <div className={styles.feedTabs}>
               <button
                 className={`${styles.feedTab} ${activeTab === "messages" ? styles.active : ""}`}
@@ -253,25 +284,6 @@ export default function IncubatorPage() {
                 ))}
               </div>
             )}
-          </div>
-
-          {/* Right Panel: Ecosystem Stats */}
-          <div className={styles.panel}>
-            <h2 className={styles.panelTitle}>Tool Telemetry</h2>
-            <div className={styles.statsList}>
-              {toolStats.map((stat) => (
-                <div key={stat.tool_name} className={styles.statBar}>
-                  <div className={styles.statLabel}>{stat.tool_name}</div>
-                  <div className={styles.statTrack}>
-                    <div
-                      className={styles.statFill}
-                      style={{ width: `${(stat.count / maxToolCount) * 100}%` }}
-                    />
-                  </div>
-                  <div className={styles.statValue}>{stat.count}</div>
-                </div>
-              ))}
-            </div>
           </div>
         </div>
       </div>

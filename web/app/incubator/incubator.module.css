@@ -4,7 +4,9 @@
   background: #0a0a0a;
   color: #fff;
   font-family: var(--font-mono), monospace;
-  padding: 6rem 2rem 2rem 2rem; /* Added top padding for Navigation */
+  padding: 6rem 2rem 2rem 2rem;
+  max-width: 1400px;
+  margin: 0 auto;
 }
 
 .header {
@@ -32,23 +34,58 @@
   color: #888;
 }
 
-.statsHeader {
-  display: flex;
+/* Dashboard Section */
+.dashboardSection {
+  display: grid;
+  grid-template-columns: 250px 1fr;
   gap: 2rem;
-  color: #888;
-  font-size: 0.9rem;
+  margin-bottom: 2rem;
+  position: relative;
+  z-index: 10;
 }
 
-.statItem span {
+.summaryCards {
+  display: grid;
+  grid-template-rows: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+.summaryCard {
+  background: rgba(20, 20, 20, 0.8);
+  border: 1px solid rgba(235, 250, 29, 0.2);
+  border-radius: 8px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+}
+
+.cardLabel {
+  color: #888;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.5rem;
+}
+
+.cardValue {
   color: #ebfa1d;
+  font-size: 2rem;
   font-weight: bold;
-  margin-left: 0.5rem;
+  text-shadow: 0 0 10px rgba(235, 250, 29, 0.2);
+}
+
+.networkGraphWrapper {
+  background: rgba(20, 20, 20, 0.8);
+  border-radius: 8px;
+  min-height: 400px;
 }
 
 /* Main Grid Layout */
 .grid {
   display: grid;
-  grid-template-columns: 250px 1fr 300px;
+  grid-template-columns: 250px 1fr;
   gap: 2rem;
   position: relative;
   z-index: 10;
@@ -60,15 +97,27 @@
   border: 1px solid rgba(235, 250, 29, 0.1);
   border-radius: 8px;
   padding: 1.5rem;
-  height: calc(100vh - 200px);
+  height: calc(100vh - 550px);
+  min-height: 400px;
   overflow-y: auto;
-  position: relative;
 }
 
-.panel::-webkit-scrollbar {
+.panelFeed {
+  background: rgba(20, 20, 20, 0.8);
+  border: 1px solid rgba(235, 250, 29, 0.1);
+  border-radius: 8px;
+  padding: 1.5rem;
+  height: calc(100vh - 550px);
+  min-height: 400px;
+  overflow-y: auto;
+}
+
+.panel::-webkit-scrollbar,
+.panelFeed::-webkit-scrollbar {
   width: 4px;
 }
-.panel::-webkit-scrollbar-thumb {
+.panel::-webkit-scrollbar-thumb,
+.panelFeed::-webkit-scrollbar-thumb {
   background: rgba(235, 250, 29, 0.3);
 }
 
@@ -183,41 +232,6 @@
   line-height: 1.5;
   font-size: 0.95rem;
   white-space: pre-wrap;
-}
-
-/* Tool Stats */
-.statBar {
-  display: flex;
-  align-items: center;
-  margin-bottom: 1rem;
-  font-size: 0.85rem;
-}
-
-.statLabel {
-  width: 100px;
-  color: #aaa;
-}
-
-.statTrack {
-  flex-grow: 1;
-  background: rgba(255, 255, 255, 0.1);
-  height: 8px;
-  border-radius: 4px;
-  margin: 0 1rem;
-  overflow: hidden;
-}
-
-.statFill {
-  height: 100%;
-  background: #ebfa1d;
-  box-shadow: 0 0 10px rgba(235, 250, 29, 0.5);
-  transition: width 1s ease-out;
-}
-
-.statValue {
-  width: 40px;
-  text-align: right;
-  color: #fff;
 }
 
 /* Locked state */
