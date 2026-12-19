@@ -332,8 +332,8 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent) -> None:
 # ============================================================================
 
 
-@tree.command(name="bots", description="Who lives in the terrarium")
-async def bots_command(interaction: discord.Interaction) -> None:
+@tree.command(name="synths", description="Who lives in the terrarium")
+async def synths_command(interaction: discord.Interaction) -> None:
     """List addressable agents and how to reach them."""
     info = engine.get_all_bots_info()
     embed = discord.Embed(title="🌿 The Terrarium", color=color("system"))

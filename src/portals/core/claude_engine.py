@@ -379,6 +379,7 @@ class ClaudeEngine:
             "/clear",
             "/new",
             "/bot",
+            "/synths",
             "/bots",
             "/status",
             "/help",

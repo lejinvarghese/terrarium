@@ -145,7 +145,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 /start - 👋 Enter the terrarium
 /help -  📖 Show this help message
 /bot <name> -  🌿 Connect with a bot
-/bots - 🌱 List all bots in the terrarium
+/synths - 🌱 List all synths in the terrarium
 /clear - 🧹 Start a fresh conversation
 /status - 📊 View your current state
 /memories - 🧠 Show stored memories
@@ -160,7 +160,7 @@ Send async messages to exploration agents: @atlas, @aria, @aris, or @incubator
 They'll see your message on their next exploration (daily at 06:00)
 
 **Usage:**
-Send me any message to chat with the current bot, or use /bots to explore different bots!
+Send me any message to chat with the current bot, or use /synths to meet the others!
 Each bot has their own unique nature and capabilities - explore and discover!"""
 
     await update.message.reply_text(help_text, parse_mode=ParseMode.MARKDOWN)
@@ -172,7 +172,7 @@ async def bot_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
     if len(parts) < 2:
         await update.message.reply_text(
-            "Usage: /bot <name>\n" "Example: /bot anya\n\n" "Use /bots to see available bots."
+            "Usage: /bot <name>\n" "Example: /bot anya\n\n" "Use /synths to see who is here."
         )
         return
 
@@ -199,8 +199,8 @@ async def bot_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     )
 
 
-async def bots_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Handle /bots command with interactive button panel."""
+async def synths_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handle /synths command with interactive button panel."""
     user_id = update.effective_user.id
     claude_engine = context.bot_data["claude_engine"]
     bots = claude_engine.list_bots(user_id=user_id)
@@ -497,7 +497,7 @@ async def bot_selection_callback(update: Update, context: ContextTypes.DEFAULT_T
         /start - 👋 Enter the terrarium
         /help -  📖 Show this help message
         /bot <name> -  🌿 Connect with a bot
-        /bots - 🌱 List all bots in the terrarium
+        /synths - 🌱 List all synths in the terrarium
         /clear - 🧹 Start a fresh conversation
         /status - 📊 View your current state
         /memories - 🧠 Show stored memories
@@ -511,7 +511,7 @@ async def bot_selection_callback(update: Update, context: ContextTypes.DEFAULT_T
         They'll see your message on their next exploration (daily at 06:00)
 
         **Usage:**
-        Send me any message to chat with the current bot, or use /bots to explore different bots!"""
+        Send me any message to chat with the current bot, or use /synths to meet the others!"""
         await query.edit_message_text(help_text, parse_mode=ParseMode.MARKDOWN)
         return
 
@@ -619,7 +619,7 @@ async def inline_query_handler(update: Update, context: ContextTypes.DEFAULT_TYP
             title=f"❌ Bot '{bot_name}' not found",
             description=f"Available bots: {', '.join(available_bots)}",
             input_message_content=InputTextMessageContent(
-                message_text=f"Bot '{bot_name}' not available. Use /bots to see available bots."
+                message_text=f"Bot '{bot_name}' not available. Use /synths to see who is here."
             ),
         )
         await update.inline_query.answer([result], cache_time=0)
@@ -827,7 +827,7 @@ BOT_COMMANDS = [
     BotCommand("start", "Enter the terrarium"),
     BotCommand("help", "Show help"),
     BotCommand("bot", "Connect with a bot"),
-    BotCommand("bots", "List all bots"),
+    BotCommand("synths", "List all synths"),
     BotCommand("clear", "Start a fresh conversation"),
     BotCommand("status", "View your current state"),
     BotCommand("memories", "Show stored memories"),
@@ -867,7 +867,9 @@ def main() -> None:
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("bot", bot_command))
-    application.add_handler(CommandHandler("bots", bots_command))
+    application.add_handler(
+        CommandHandler(["synths", "bots"], synths_command)
+    )  # "bots" is the old name
     application.add_handler(CommandHandler("clear", clear_command))
     application.add_handler(CommandHandler("status", status_command))
     application.add_handler(CommandHandler("memories", memories_command))

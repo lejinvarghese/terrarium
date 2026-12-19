@@ -82,7 +82,7 @@ Press `Ctrl+C` to gracefully shut down the bot.
 - `/start` - Enter the terrarium and meet Casper
 - `/help` - Show all available commands
 - `/bot <name>` - Connect with a specific bot
-- `/bots` - List all available bots in the terrarium
+- `/synths` - List everyone in the terrarium (`/bots` still works)
 - `/clear` - Start a fresh conversation
 - `/status` - View your current state and session info
 
@@ -91,7 +91,7 @@ Press `Ctrl+C` to gracefully shut down the bot.
 1. Send any message to start chatting with Casper (default Concierge)
 2. Use `/bot <name>` to connect with specialized bots
 3. Conversations persist automatically via Claude sessions
-4. Each bot has unique capabilities - use `/bots` to discover them
+4. Each bot has unique capabilities - use `/synths` to discover them
 5. Use `/clear` to start fresh with the current bot
 
 ### Bot Switching

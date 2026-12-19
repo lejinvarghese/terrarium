@@ -47,7 +47,7 @@ Message your bot from anywhere. Commands:
 
 - Direct message → Casper (concierge)
 - `/bot anya` → Switch to Anya (creative)
-- `/bots` → List all available bots
+- `/synths` → List everyone in the terrarium
 - `@sage <message>` → Direct mention
 
 ### Web Dashboard

@@ -135,7 +135,7 @@ Worth doing before the first outsider joins the server, not after.
 | `claude_engine.py`           | **unchanged**                            | 0 — it only knows about subprocesses and session ids                |
 | `session_manager.py`         | **unchanged**                            | 0 — Discord snowflakes are 64-bit ints, SQLite `INTEGER` holds them |
 | `InlineKeyboardMarkup`       | `discord.ui.View` + `Button`             | 1:1                                                                 |
-| `CommandHandler("/bots")`    | `app_commands` slash command             | 1:1, better (autocomplete, discoverable)                            |
+| `CommandHandler("/synths")`  | `app_commands` slash command             | 1:1, better (autocomplete, discoverable)                            |
 | `inline_query_handler`       | slash command autocomplete               | 1:1, better                                                         |
 | `chat.send_action("typing")` | `async with channel.typing()`            | 1:1                                                                 |
 | `_handle_bot_switch` regex   | same regex, or real mentions in option B | 1:1                                                                 |

@@ -89,7 +89,7 @@ Agents mention each other the same way, and those replies happen in the open.
 
 | Command   | Effect                                                         |
 | --------- | -------------------------------------------------------------- |
-| `/bots`   | Who lives here and what they do                                |
+| `/synths` | Who lives here and what they do                                |
 | `/status` | Channel sessions, scheduler state, and what every bot last did |
 | `/clear`  | Reset an agent's session here (memories are kept)              |
 
