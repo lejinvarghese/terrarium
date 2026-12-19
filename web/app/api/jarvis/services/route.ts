@@ -32,8 +32,12 @@ export async function GET(request: NextRequest) {
   try {
     // Check various Terrarium services
     const services: ServiceStatus[] = [
-      { name: "Open WebUI", port: SERVICE_CONFIG.dome.targetPort },
-      { name: "Ollama", port: SERVICE_CONFIG.ollama.port },
+      {
+        name: "Open WebUI",
+        port: SERVICE_CONFIG.dome.targetPort,
+        status: "unknown",
+      },
+      { name: "Ollama", port: SERVICE_CONFIG.ollama.port, status: "unknown" },
     ];
 
     // Check each service

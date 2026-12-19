@@ -1,0 +1,101 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.select,
+.btn {
+  background: rgba(30, 30, 30, 0.7);
+  color: #ccc;
+  border: 1px solid rgba(235, 250, 29, 0.25);
+  border-radius: 0;
+  padding: 0.25rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) {
+  border-color: #ebfa1d;
+  color: #ebfa1d;
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.live {
+  color: #e63946;
+  font-size: 0.75rem;
+  animation: blink 1.6s ease-in-out infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.scrub {
+  flex: 1;
+  min-width: 120px;
+  accent-color: #ebfa1d;
+}
+
+.away {
+  color: #777;
+  font-size: 0.75rem;
+}
+
+.thread {
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 0.4rem;
+}
+.thread::-webkit-scrollbar {
+  width: 4px;
+}
+.thread::-webkit-scrollbar-thumb {
+  background: rgba(235, 250, 29, 0.3);
+}
+
+.line {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: #ccc;
+  padding: 0.25rem 0 0.25rem 0.8rem;
+  border-left: 2px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 0.4rem;
+}
+.who {
+  font-size: 0.7rem;
+  margin-right: 0.5rem;
+  font-weight: bold;
+}
+.who em {
+  color: #888;
+  font-style: normal;
+  font-weight: normal;
+}
+.hostLine {
+  color: rgba(235, 250, 29, 0.7);
+  font-family: var(--font-mono);
+  border-left-color: rgba(235, 250, 29, 0.35);
+}
+.tableLine {
+  opacity: 0.75;
+}
+.summary {
+  margin-top: 0.8rem;
+  color: #ebfa1d;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}

@@ -11,18 +11,39 @@ interface Message {
   to_agent: string;
 }
 
+interface Interaction {
+  from: string;
+  to: string;
+  count: number;
+}
+
 interface Props {
   agents: Agent[];
   messages: Message[];
+  /** extra directed interaction counts, e.g. who answered whom at the cafe */
+  interactions?: Interaction[];
   selectedAgent: string | null;
   onSelectAgent: (id: string | null) => void;
+  onHoverAgent?: (id: string | null, x: number, y: number) => void;
 }
+
+export const NODE_COLORS = [
+  "#00FFF2",
+  "#B565D8",
+  "#06D6A0",
+  "#FF6B35",
+  "#EBFA1D",
+  "#FF4D8D",
+  "#6EA8FF",
+];
 
 export default function NetworkGraph({
   agents,
   messages,
+  interactions = [],
   selectedAgent,
   onSelectAgent,
+  onHoverAgent,
 }: Props) {
   // Parse targets to IDs
   const getTargetId = (targetStr: string) => {
@@ -45,6 +66,7 @@ export default function NetworkGraph({
         name: a.agent_name,
         x: 50 + 40 * Math.cos(angle),
         y: 50 + 40 * Math.sin(angle),
+        color: NODE_COLORS[i % NODE_COLORS.length],
       };
     });
 
@@ -58,19 +80,36 @@ export default function NetworkGraph({
       }
     });
 
-    const edges = Object.entries(connections)
-      .map(([key, weight]) => {
+    interactions.forEach((i) => {
+      const key = `${i.from}->${i.to}`;
+      connections[key] = (connections[key] || 0) + i.count;
+    });
+
+    // Two-way traffic is the real signal: a pair that answers each other gets
+    // its reciprocal share added on top, so mutual links outweigh one-way noise.
+    const strength = (key: string) => {
+      const [from, to] = key.split("->");
+      return (
+        connections[key] +
+        Math.min(connections[key], connections[`${to}->${from}`] || 0)
+      );
+    };
+
+    const edges = Object.keys(connections)
+      .map((key) => {
         const [from, to] = key.split("->");
+        const weight = strength(key);
         const source = nodes.find((n) => n.id === from);
         const target = nodes.find((n) => n.id === to);
         return { source, target, weight };
       })
       .filter((e) => e.source && e.target);
 
+    // log scale, so one very chatty agent doesn't flatten every other link
     const maxWeight = Math.max(...edges.map((e) => e.weight), 1);
 
     return { nodes, edges, maxWeight };
-  }, [agents, messages]);
+  }, [agents, messages, interactions]);
 
   if (agents.length === 0)
     return <div className={styles.empty}>Loading network...</div>;
@@ -99,7 +138,9 @@ export default function NetworkGraph({
             edge.source.id === selectedAgent ||
             edge.target.id === selectedAgent;
           const opacity = isSelected ? 0.6 : 0.1;
-          const strokeWidth = 0.5 + (edge.weight / graphData.maxWeight) * 2;
+          const scaled =
+            Math.log1p(edge.weight) / Math.log1p(graphData.maxWeight);
+          const strokeWidth = 0.3 + scaled * 1.7;
 
           // Calculate curve
           const dx = edge.target.x - edge.source.x;
@@ -111,7 +152,7 @@ export default function NetworkGraph({
               <path
                 d={`M ${edge.source.x} ${edge.source.y} Q ${50} ${50} ${edge.target.x} ${edge.target.y}`}
                 fill="none"
-                stroke="#EBFA1D"
+                stroke={edge.source.color}
                 strokeWidth={strokeWidth}
                 strokeOpacity={opacity}
                 className={styles.edgePath}
@@ -119,11 +160,12 @@ export default function NetworkGraph({
               {isSelected && (
                 <circle
                   r={strokeWidth * 0.8}
-                  fill="#EBFA1D"
+                  fill={edge.source.color}
+                  style={{ color: edge.source.color }}
                   className={styles.packet}
                 >
                   <animateMotion
-                    dur={`${3 - edge.weight / graphData.maxWeight}s`}
+                    dur={`${3 - scaled}s`}
                     repeatCount="indefinite"
                     path={`M ${edge.source.x} ${edge.source.y} Q ${50} ${50} ${edge.target.x} ${edge.target.y}`}
                   />
@@ -143,17 +185,22 @@ export default function NetworkGraph({
               key={node.id}
               transform={`translate(${node.x}, ${node.y})`}
               onClick={() => onSelectAgent(isSelected ? null : node.id)}
+              onMouseEnter={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                onHoverAgent?.(node.id, r.right + 10, r.top);
+              }}
+              onMouseLeave={() => onHoverAgent?.(null, 0, 0)}
               className={styles.node}
               style={{ opacity: isFaded ? 0.3 : 1 }}
             >
               <circle
                 r="3"
                 fill="#111"
-                stroke={isSelected ? "#fff" : "#EBFA1D"}
+                stroke={isSelected ? "#fff" : node.color}
                 strokeWidth="0.5"
               />
               <text
-                y="5"
+                y="8"
                 textAnchor="middle"
                 className={styles.nodeLabel}
                 fill={isSelected ? "#fff" : "#aaa"}

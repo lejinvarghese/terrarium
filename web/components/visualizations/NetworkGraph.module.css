@@ -29,7 +29,7 @@
 }
 
 .node:hover circle {
-  fill: rgba(235, 250, 29, 0.2);
+  fill: #222;
   stroke: #fff;
 }
 
@@ -39,9 +39,11 @@
 
 .nodeLabel {
   font-family: var(--font-mono);
-  font-size: 3px;
+  font-size: 2.4px;
   pointer-events: none;
   text-shadow: 0 1px 2px #000;
+  text-transform: uppercase;
+  letter-spacing: 0.25px;
 }
 
 .edgePath {
@@ -49,5 +51,5 @@
 }
 
 .packet {
-  filter: drop-shadow(0 0 2px #ebfa1d);
+  filter: drop-shadow(0 0 2px currentColor);
 }

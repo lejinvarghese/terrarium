@@ -18,37 +18,95 @@ export async function GET(request: NextRequest) {
     console.log("[incubator/data] Connected to DB", dbPath);
 
     // Agents
-    const agents = db.prepare(`
+    const agents = db
+      .prepare(
+        `
       SELECT DISTINCT agent_id, agent_name
       FROM episodes
       ORDER BY agent_id
-    `).all();
+    `
+      )
+      .all();
     console.log("[incubator/data] Agents loaded:", agents.length);
 
     // Messages
-    const messages = db.prepare(`
+    const messages = db
+      .prepare(
+        `
       SELECT id, from_agent, from_name, to_agent, content, ts as timestamp
       FROM messages
       ORDER BY ts DESC
       LIMIT 100
-    `).all();
+    `
+      )
+      .all();
 
     // Journals
-    const journals = db.prepare(`
+    const journals = db
+      .prepare(
+        `
       SELECT agent_id, day, summary
       FROM journal
       ORDER BY day DESC
       LIMIT 50
-    `).all();
+    `
+      )
+      .all();
 
     // Stats: Tool usage
-    const toolStats = db.prepare(`
+    const toolStats = db
+      .prepare(
+        `
       SELECT tool_name, COUNT(*) as count
       FROM steps
       WHERE kind = 'tool'
       GROUP BY tool_name
       ORDER BY count DESC
-    `).all();
+    `
+      )
+      .all();
+
+    // Counts cover every message; the list above is only the latest 100
+    const messageTotal = (db.prepare("SELECT COUNT(*) AS n FROM messages").get() as { n: number })
+      .n;
+    const messagesBySender = db
+      .prepare(
+        `
+      SELECT COALESCE(NULLIF(from_name, ''), from_agent) AS name, COUNT(*) AS count
+      FROM messages
+      GROUP BY name
+      ORDER BY count DESC
+    `
+      )
+      .all();
+
+    // Cafe conversations: who spoke to whom, across every evening. The tables
+    // only exist once the first evening has run.
+    let cafeInteractions: { from: string; to: string; count: number }[] = [];
+    try {
+      const rows = db
+        .prepare(
+          `
+        SELECT agent_id AS from_id, to_agent AS to_name, COUNT(*) AS count
+        FROM cafe_posts
+        WHERE kind = 'say' AND agent_id IS NOT NULL AND to_agent IS NOT NULL
+        GROUP BY agent_id, to_agent
+      `
+        )
+        .all() as { from_id: string; to_name: string; count: number }[];
+      const idByName = new Map(
+        (agents as { agent_id: string; agent_name: string }[]).map((a) => [
+          a.agent_name.toLowerCase(),
+          a.agent_id,
+        ])
+      );
+      cafeInteractions = rows.flatMap((r) => {
+        const to = idByName.get(r.to_name.toLowerCase());
+        return to && to !== r.from_id ? [{ from: r.from_id, to, count: r.count }] : [];
+      });
+    } catch {
+      // no cafe tables yet
+    }
 
     db.close();
     console.log("[incubator/data] Returning success");
@@ -58,6 +116,9 @@ export async function GET(request: NextRequest) {
       messages,
       journals,
       toolStats,
+      messageTotal,
+      messagesBySender,
+      cafeInteractions,
     });
   } catch (error) {
     console.error("Error loading incubator data:", error);

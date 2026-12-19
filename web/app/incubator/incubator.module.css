@@ -3,7 +3,8 @@
   min-height: 100vh;
   background: #0a0a0a;
   color: #fff;
-  font-family: var(--font-mono), monospace;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   padding: 6rem 2rem 2rem 2rem;
   max-width: 1400px;
   margin: 0 auto;
@@ -83,10 +84,62 @@
 
 .chartContainer {
   width: 100%;
-  height: 100px;
-  position: absolute;
-  bottom: 0;
-  opacity: 0.8;
+  height: 140px;
+  margin-top: 0.5rem;
+}
+
+.markdown,
+.markdown p,
+.markdown li,
+.markdown blockquote {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.markdown a {
+  color: #ebfa1d;
+  text-decoration: underline;
+  word-break: break-word;
+}
+.markdown p {
+  margin: 0 0 0.6rem;
+}
+.markdown p:last-child {
+  margin-bottom: 0;
+}
+.markdown ul,
+.markdown ol {
+  margin: 0 0 0.6rem;
+  padding-left: 1.4rem;
+}
+.markdown code {
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+  font-size: 0.85em;
+}
+.markdown pre {
+  background: rgba(0, 0, 0, 0.5);
+  padding: 0.8rem;
+  border-radius: 4px;
+  overflow-x: auto;
+}
+.markdown pre code {
+  background: none;
+  padding: 0;
+}
+.markdown h1,
+.markdown h2,
+.markdown h3 {
+  color: #fff;
+  font-size: 0.85rem;
+  margin: 0.8rem 0 0.4rem;
+}
+.markdown blockquote {
+  margin: 0 0 0.6rem;
+  padding-left: 0.8rem;
+  border-left: 2px solid rgba(235, 250, 29, 0.4);
+  color: #aaa;
 }
 
 .networkGraphWrapper {
@@ -136,13 +189,26 @@
   background: rgba(235, 250, 29, 0.3);
 }
 
+.panelTitleClickable {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.3s ease;
+}
+
+.panelTitleClickable:hover,
+.panelTitleClickable.active {
+  color: #ebfa1d;
+}
+
 .panelTitle {
-  font-size: 1.2rem;
+  font-size: 0.95rem;
   color: #fff;
   border-bottom: 1px dashed rgba(255, 255, 255, 0.2);
   padding-bottom: 0.5rem;
   margin-bottom: 1.5rem;
   margin-top: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
 }
 
 /* Agent List */
@@ -191,32 +257,28 @@
 }
 
 .agentName {
-  font-size: 1rem;
+  font-size: 0.85rem;
   color: #ebfa1d;
   margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
 }
 
 /* Tooltip Hover Card */
 .agentHoverCard {
-  position: absolute;
-  left: calc(100% + 10px);
-  top: 0;
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+  position: fixed;
   width: 280px;
   background: rgba(10, 10, 10, 0.95);
   border: 1px solid #ebfa1d;
   border-radius: 8px;
   padding: 1.2rem;
-  z-index: 50;
+  z-index: 1000;
   box-shadow:
     0 10px 25px rgba(0, 0, 0, 0.8),
     0 0 15px rgba(235, 250, 29, 0.2);
-  display: none;
   animation: fadeIn 0.2s ease;
   pointer-events: none;
-}
-
-.agentCard:hover .agentHoverCard {
-  display: block;
 }
 
 @keyframes fadeIn {
@@ -248,9 +310,11 @@
 }
 
 .hoverName {
-  font-size: 1.2rem;
+  font-size: 1rem;
   color: #ebfa1d;
   margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
 }
 
 .hoverArchetype {
@@ -285,11 +349,13 @@
   background: none;
   border: none;
   color: #888;
-  font-size: 1rem;
   cursor: pointer;
   padding: 0.5rem 0;
   border-bottom: 2px solid transparent;
-  font-family: inherit;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .feedTab.active {
@@ -326,6 +392,8 @@
 .feedAgent {
   color: #ebfa1d;
   font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
 }
 
 .feedTime {
@@ -340,8 +408,7 @@
 .feedContent {
   color: #ccc;
   line-height: 1.5;
-  font-size: 0.95rem;
-  white-space: pre-wrap;
+  font-size: 0.75rem;
 }
 
 /* Locked state */
