@@ -97,7 +97,7 @@ class BaseAgent:
             )
         else:
             raise ValueError(
-                f"Unknown model_type: {self._model_type}. Supported: ollama, openrouter"
+                f"Unknown model_type: {self._model_type}. " "Supported: ollama, openrouter"
             )
 
     def _create_agent(self):

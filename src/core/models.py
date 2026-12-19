@@ -92,5 +92,5 @@ class ModelFactory:
             return ModelFactory.create_openrouter(model_id, api_key, **kwargs)
         else:
             raise ValueError(
-                f"Unknown model type: {model_type}. Supported types: ollama, openrouter"
+                f"Unknown model type: {model_type}. " "Supported types: ollama, openrouter"
             )
