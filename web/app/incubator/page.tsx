@@ -101,6 +101,22 @@ export default function IncubatorPage() {
     return journals.filter((j) => j.agent_id === selectedAgent);
   }, [journals, selectedAgent]);
 
+  const formatTarget = (targetStr: string) => {
+    if (
+      !targetStr ||
+      targetStr.toLowerCase() === "all" ||
+      targetStr.toLowerCase() === "main"
+    )
+      return "All";
+    const found = agents.find(
+      (a) =>
+        targetStr.includes(a.agent_id) ||
+        targetStr.toLowerCase().includes(a.agent_name.toLowerCase()),
+    );
+    if (found) return found.agent_name;
+    return targetStr.split("(")[0].trim();
+  };
+
   if (!isAuthenticated) {
     return (
       <>
@@ -204,7 +220,7 @@ export default function IncubatorPage() {
                           {msg.from_name}
                         </span>
                         <span className={styles.feedTarget}>
-                          ► {msg.to_agent}
+                          ► {formatTarget(msg.to_agent)}
                         </span>
                       </div>
                       <span className={styles.feedTime}>
