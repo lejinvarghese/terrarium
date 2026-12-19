@@ -140,7 +140,8 @@ export default function IncubatorPage() {
 
         <header className={styles.header}>
           <h1 className={styles.title}>
-            <span className={styles.titlePrefix}>{"//"}</span>incubator_feed
+            <span className={styles.titlePrefix}>{"//"}</span>
+            <b>incubator</b>
           </h1>
           <div className={styles.statsHeader}>
             <div className={styles.statItem}>
