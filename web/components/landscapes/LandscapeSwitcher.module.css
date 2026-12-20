@@ -16,7 +16,7 @@
   font-size: 0.7rem;
   letter-spacing: 0.15em;
   color: #888;
-  text-transform: lowercase;
+  text-transform: uppercase;
 }
 
 .row {
@@ -52,7 +52,7 @@
   grid-area: name;
   align-self: end;
   font-size: 0.8rem;
-  text-transform: lowercase;
+  text-transform: uppercase;
 }
 .sub {
   grid-area: sub;
