@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Observe what the incubator agents have been doing.
 
-python -m src.landscapes.undergrowth.incubator.observe episodes [-a A001]
-python -m src.landscapes.undergrowth.incubator.observe journal  [-a A001]
-python -m src.landscapes.undergrowth.incubator.observe messages
-python -m src.landscapes.undergrowth.incubator.observe steps -e <episode_id>
-python -m src.landscapes.undergrowth.incubator.observe cafe [-d YYYY-MM-DD] [--tables]
+python -m src.landscapes.undergrowth.observe episodes [-a A001]
+python -m src.landscapes.undergrowth.observe journal  [-a A001]
+python -m src.landscapes.undergrowth.observe messages
+python -m src.landscapes.undergrowth.observe steps -e <episode_id>
+python -m src.landscapes.undergrowth.observe cafe [-d YYYY-MM-DD] [--tables]
 """
 
 import click
 
-from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
-from src.landscapes.undergrowth.incubator.config import LANDSCAPE_NAME
-from src.landscapes.undergrowth.incubator.store import Store
+from src.landscapes.undergrowth.cafe_store import CafeStore
+from src.landscapes.undergrowth.config import LANDSCAPE_NAME
+from src.landscapes.undergrowth.store import Store
 
 _KIND_ICON = {"thought": "💭", "tool": "🔧", "summary": "📔"}
 

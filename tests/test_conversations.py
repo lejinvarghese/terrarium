@@ -1,7 +1,7 @@
 """Agents read back what people told them."""
 
-from src.landscapes.undergrowth.incubator import conversations as conv
-from src.landscapes.undergrowth.incubator.explore import _build_kickoff
+from src.landscapes.undergrowth import conversations as conv
+from src.landscapes.undergrowth.explore import _build_kickoff
 
 
 def _turn(who, said, when="2026-12-19T10:00:00-05:00"):

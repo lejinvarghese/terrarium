@@ -23,4 +23,4 @@ case "$1" in
     ;;
 esac
 
-PYTHONPATH=. uv run python -m src.landscapes.undergrowth.incubator.incubate "$@"
+PYTHONPATH=. uv run python -m src.landscapes.undergrowth.incubate "$@"

@@ -11,6 +11,7 @@ import click
 from dotenv import load_dotenv
 
 from src.engine import memory_store
+from src.portals.core import synths
 from src.portals.core.chat_memory import remember_turn
 from src.portals.core.claude_engine import ClaudeEngine
 from src.portals.core.session_manager import SessionManager
@@ -45,12 +46,8 @@ WORKING_DIR = os.getenv("CLAUDE_WORKING_DIR", os.getcwd())
 MEMORY_VECTOR_PATH = os.getenv("MEMORY_VECTOR_PATH", "data/memory_vectors")
 SESSION_EXPIRY_HOURS = int(os.getenv("SESSION_EXPIRY_HOURS", "24"))  # Default: 24 hours
 
-# Incubator agent mapping (for message routing)
-INCUBATOR_AGENTS = {
-    "atlas": "A001",
-    "aria": "A002",
-    "aris": "A003",
-}
+# "@synths" (or the older "@incubator") leaves a note for every synth at once
+BROADCAST_TO_SYNTHS = ("synths", "incubator")
 
 # Household members allowed to use Reachy; defaults to the configured chat IDs
 REACHY_ALLOWED_USER_IDS = {
@@ -155,8 +152,8 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 **Bot Switching:**
 Use @botname to switch bots and send a message (e.g., @sage what's new in AI research?)
 
-**Incubator Agents:**
-Send async messages to exploration agents: @atlas, @aria, @aris, or @incubator
+**Synths of the Undergrowth:**
+Leave a note for a synth by name (see /synths), or for all of them with @synths
 They'll see your message on their next exploration (daily at 06:00)
 
 **Usage:**
@@ -224,11 +221,16 @@ async def synths_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     bots_info = claude_engine.get_all_bots_info(user_id=user_id)
 
     # Build message text
-    msg = "🌿 **Bots in the Terrarium:**\n\n"
+    msg = "🌿 **Agents of the Canopy:**\n\n"
     for b in bots:
         emoji = bot_emojis.get(b, "🤖")
         description = bots_info.get(b, "No description available")
         msg += f"{emoji} **{b.title()}** - {description}\n\n"
+
+    msg += "🌱 **Synths of the Undergrowth** (leave a note with @name):\n"
+    for card in synths.profiles():
+        msg += f"• **{card['name']}** - {card['archetype']}\n"
+    msg += "\n"
 
     current = context.user_data.get("bot")
     if current:
@@ -507,7 +509,7 @@ async def bot_selection_callback(update: Update, context: ContextTypes.DEFAULT_T
         Use @botname to switch bots and send a message (e.g., @sage what's new in AI research?)
 
         **Incubator Agents:**
-        Send async messages to exploration agents: @atlas, @aria, @aris, or @incubator
+        Leave a note for a synth by name (see /synths), or for all of them with @synths
         They'll see your message on their next exploration (daily at 06:00)
 
         **Usage:**
@@ -663,27 +665,27 @@ async def send_message_in_chunks(update: Update, message: str, chunk_size: int =
 
 
 async def _handle_incubator_message(update: Update, user_message: str, user) -> bool:
-    """Handle @incubator agent syntax. Returns True if message was handled."""
+    """Handle notes left for synths (@name or @synths). Returns True if handled."""
     if not update.message:
         return False
 
-    incubator_match = re.match(
-        r"@(atlas|aria|aris|incubator)\s+(.*)", user_message, re.DOTALL | re.IGNORECASE
-    )
-    if not incubator_match:
+    roster = synths.roster()
+    names = "|".join(re.escape(n) for n in [*roster, *BROADCAST_TO_SYNTHS])
+    note = re.match(rf"@({names})\s+(.*)", user_message, re.DOTALL | re.IGNORECASE)
+    if not note:
         return False
 
-    target = incubator_match.group(1).lower()
-    message_text = incubator_match.group(2).strip()
+    target = note.group(1).lower()
+    message_text = note.group(2).strip()
 
-    if target == "incubator":
+    if target in BROADCAST_TO_SYNTHS:
         agent_id = "all"
-        display_name = "all incubator agents (Atlas, Aria, Aris)"
+        display_name = f"all synths ({', '.join(n.title() for n in roster)})"
     else:
-        agent_id = INCUBATOR_AGENTS[target]
+        agent_id = roster[target]
         display_name = target.title()
 
-    from src.landscapes.undergrowth.incubator.store import Store
+    from src.landscapes.undergrowth.store import Store
 
     store = Store()
     try:
@@ -699,7 +701,7 @@ async def _handle_incubator_message(update: Update, user_message: str, user) -> 
             parse_mode=ParseMode.MARKDOWN,
         )
         click.secho(
-            f"📬 Incubator message queued: {user.first_name or 'User'} → {target}", fg="green"
+            f"📬 Note for synths queued: {user.first_name or 'User'} → {target}", fg="green"
         )
     finally:
         store.close()

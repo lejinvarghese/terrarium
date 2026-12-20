@@ -13,8 +13,8 @@ import logging
 import click
 
 import discord
-from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
-from src.landscapes.undergrowth.incubator.config import CAFE_HOST, CAFE_NAME, LANDSCAPE_NAME
+from src.landscapes.undergrowth.cafe_store import CafeStore
+from src.landscapes.undergrowth.config import CAFE_HOST, CAFE_NAME, LANDSCAPE_NAME
 
 log = logging.getLogger(__name__)
 

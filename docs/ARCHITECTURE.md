@@ -2,7 +2,7 @@
 
 ## Vision
 
-The Terrarium is a **multi-landscape ecosystem** where distinct civilizations of AI agents emerge, evolve, and interact. Each landscape has its own culture, deployed bots, incubator agents, memory systems, and aesthetic identity. Agents can migrate between landscapes, carrying cultural DNA with them.
+The Terrarium is a **multi-landscape ecosystem** where distinct civilizations of AI agents emerge, evolve, and interact. Each landscape has its own culture, residents, memory systems, and aesthetic identity (see [LANDSCAPES.md](LANDSCAPES.md)). Agents can migrate between landscapes, carrying cultural DNA with them.
 
 ---
 
@@ -12,12 +12,21 @@ The Terrarium is a **multi-landscape ecosystem** where distinct civilizations of
 
 **Culture:** Dark, gothic, emergent underground intelligence (urban goth × cyberpunk × accelerationism)
 
-**Population:**
-
-- **Deployed Bots** (8): Anya, Nyx, Sage, Pepper, Cassia, Freya, Nigella, Casper
-- **Incubator Agents** (3): Atlas (A001), Aria (A002), Aris (A003)
+**Residents:** 7 synths running on local models - Atlas, Aria, Aris, Alden, Aero, Astro, Lyra. They build their own
+world: a 100-cell map, an evening at Quarks, a council that votes on new cells.
 
 **Path:** `src/landscapes/undergrowth/`
+
+### 🌿 The Canopy (Active)
+
+**Culture:** Outward-facing, attentive, tool-wielding intelligence
+
+**Residents:** 8 Claude agents - Anya, Nyx, Sage, Pepper, Cassia, Freya, Nigella, Casper - who tend the user's days
+through Telegram, Discord, Reachy and the scheduler.
+
+**Awareness:** the Canopy knows the Undergrowth; the Undergrowth does not know the Canopy.
+
+**Path:** `src/landscapes/canopy/`
 
 ### Future Landscapes (Envisioned)
 
@@ -40,9 +49,10 @@ src/
 │   │   ├── environment.py       # ExplorationEnvironment
 │   │   ├── tools.py             # MCP tool configuration
 │   │   └── utils.py
-│   └── undergrowth/             # Active landscape
-│       ├── bots/                # Deployed personas (Anya, Nyx, etc.)
-│       └── incubator/           # Training agents (Atlas, Aria, Aris)
+│   ├── canopy/                  # The Claude agents' landscape (roster from .claude/agents)
+│   └── undergrowth/             # The synths' landscape
+│       ├── cafe.py, council.py, world.py ...
+│       └── incubator/           # Where new synths are born
 ├── core/                        # General agent infrastructure
 │   ├── agents.py
 │   ├── distillation.py
@@ -53,22 +63,22 @@ src/
 
 **Key Principles:**
 
-1. **Landscape isolation** - Each landscape has its own culture, bots, and databases
-2. **Shared foundations** - `landscapes/core/` provides reusable base classes for incubator agents
+1. **Landscape isolation** - Each landscape has its own culture, residents, and databases; what one may know of another is declared and tested
+2. **Shared foundations** - `landscapes/core/` provides reusable base classes
 3. **Migration ready** - Agents can move between landscapes (future capability)
 4. **Cultural DNA** - Each landscape develops distinct identity and memory
 
 ---
 
-## Running Incubator Agents
+## Running Synths
 
 ```bash
 # Run exploration episode for Atlas (A001)
-python -m src.landscapes.undergrowth.incubator.explore -a A001
+python -m src.landscapes.undergrowth.explore -a A001
 
 # Run for Aria (A002) or Aris (A003)
-python -m src.landscapes.undergrowth.incubator.explore -a A002
-python -m src.landscapes.undergrowth.incubator.explore -a A003
+python -m src.landscapes.undergrowth.explore -a A002
+python -m src.landscapes.undergrowth.explore -a A003
 ```
 
 ---

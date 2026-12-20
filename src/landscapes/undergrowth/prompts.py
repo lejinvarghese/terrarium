@@ -12,7 +12,7 @@ Three independent layers, assembled per call:
 adding a delivery block, not editing three personas.
 """
 
-from src.landscapes.undergrowth.incubator.config import (
+from src.landscapes.undergrowth.config import (
     CAFE_BRIEF,
     CAFE_HOST,
     CAFE_NAME,

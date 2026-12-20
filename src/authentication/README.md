@@ -106,7 +106,7 @@ SERVICE=archive node server.js
 
 **For stronger security**, use Cloudflare Access or similar identity provider.
 
-Data routes behind the web login (`/api/incubator/*`, `/api/jarvis/*`) check the cookie with
+Data routes behind the web login (`/api/landscapes/*`, `/api/jarvis/*`) check the cookie with
 `isAuthenticated`; add the same check to any new route that serves private data.
 
 ## Cookie Management

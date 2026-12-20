@@ -3,7 +3,7 @@
 
 from pathlib import Path
 
-CONFIG_FILE = Path(__file__).parent.parent / "src/landscapes/undergrowth/incubator/config.py"
+CONFIG_FILE = Path(__file__).parent.parent / "src/landscapes/undergrowth/config.py"
 
 # New tool instructions - concise, with examples
 NEW_TOOL_INSTRUCTIONS = '''"""

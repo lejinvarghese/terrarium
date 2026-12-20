@@ -2,8 +2,9 @@
 
 import asyncio
 
-from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
-from src.portals.discord import quarks, synths
+from src.landscapes.undergrowth.cafe_store import CafeStore
+from src.portals.core import synths
+from src.portals.discord import quarks
 
 
 class Voices:

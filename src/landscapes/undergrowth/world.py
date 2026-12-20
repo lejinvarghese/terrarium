@@ -6,9 +6,9 @@ the plane the same way, so the map reads as a hexagon-like fractal - hexagons of
 hexagons - rather than a plain honeycomb.
 
 A cell is `wild` until the synths agree to build there, then `rising` for a
-night, then `built`. Every built cell has a unique name and purpose. The three
-places that already exist (Quarks, the intercom, the journals) are the founding
-cells at the centre.
+night, then `built`. Every built cell has a unique name and purpose. The places
+that already exist (Quarks, the intercom, the journals, the incubator) are the
+founding cells at the centre.
 
 Cells live in the incubator database beside the cafe's tables. The dashboard
 reads them straight from there.
@@ -18,8 +18,8 @@ import json
 import math
 import re
 
-from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
-from src.landscapes.undergrowth.incubator.config import CAFE_NAME
+from src.landscapes.undergrowth.cafe_store import CafeStore
+from src.landscapes.undergrowth.config import CAFE_NAME
 
 CELL_COUNT = 100
 DIRECTIONS = [(1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1)]
@@ -83,6 +83,15 @@ FOUNDING = [
         "kind": "comms",
         "purpose": "the message board where synths send each other findings and questions",
         "blurb": "A wall of signal lamps. Every message a synth sends lights one.",
+    },
+    {
+        "q": 0,
+        "r": -1,
+        "name": "Incubator",
+        "kind": "lab",
+        "purpose": "the hatchery where new synths are designed, born and welcomed into the landscape",
+        "blurb": "A warm glass hatchery of ribbed light and sleeping pods, where each new mind "
+        "is named and woken for the first time.",
     },
     {
         "q": 0,
@@ -206,6 +215,7 @@ class World:
         self.conn.executescript(WORLD_SCHEMA)
         self.conn.commit()
         self._seed()
+        self._found()
         self._name_districts()
 
     def _name_districts(self) -> None:
@@ -227,10 +237,17 @@ class World:
             "INSERT INTO world_cells (q, r, district, status) VALUES (?,?,?, 'wild')",
             [(q, r, districts[(q, r)]) for q, r in cells],
         )
+        self.conn.commit()
+
+    def _found(self) -> None:
+        """Place any founding cell the map does not have yet, on its own free spot."""
+        have = {c["name"] for c in self.settled()}
         for f in FOUNDING:
+            if f["name"] in have:
+                continue
             self.conn.execute(
                 "UPDATE world_cells SET status='built', name=?, kind=?, purpose=?, blurb=?, "
-                "founders='[]', founded='origin' WHERE q=? AND r=?",
+                "founders='[]', founded='origin' WHERE q=? AND r=? AND status='wild'",
                 (f["name"], f["kind"], f["purpose"], f["blurb"], f["q"], f["r"]),
             )
         self.conn.commit()

@@ -16,14 +16,14 @@ import random
 import re
 from collections.abc import Callable
 
-from src.landscapes.undergrowth.incubator import prompts
-from src.landscapes.undergrowth.incubator.agents import agent_registry
-from src.landscapes.undergrowth.incubator.config import (
+from src.landscapes.undergrowth import prompts
+from src.landscapes.undergrowth.agents import agent_registry
+from src.landscapes.undergrowth.config import (
     CAFE_NAME,
     COUNCIL_MIN_AYES,
     COUNCIL_OPTIONS,
 )
-from src.landscapes.undergrowth.incubator.world import KINDS, World, alike, slug
+from src.landscapes.undergrowth.world import KINDS, World, alike, slug
 
 log = logging.getLogger("council")
 
@@ -205,10 +205,10 @@ def main(day: str | None, db: str | None) -> None:
     """Hold the council for an evening that has already happened and has no motion yet."""
     import click
 
-    from src.landscapes.undergrowth.incubator import cell_art
-    from src.landscapes.undergrowth.incubator.cafe import llm_chat
-    from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
-    from src.landscapes.undergrowth.incubator.config import CAFE_HOST, LANDSCAPE_NAME, MODEL_NAME
+    from src.landscapes.undergrowth import cell_art
+    from src.landscapes.undergrowth.cafe import llm_chat
+    from src.landscapes.undergrowth.cafe_store import CafeStore
+    from src.landscapes.undergrowth.config import CAFE_HOST, LANDSCAPE_NAME, MODEL_NAME
 
     store = CafeStore(db) if db else CafeStore()
     world = World(store)

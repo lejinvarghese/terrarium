@@ -14,13 +14,13 @@ import click
 import httpx
 from dotenv import load_dotenv
 
-from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
-from src.landscapes.undergrowth.incubator.config import LANDSCAPE_NAME
-from src.landscapes.undergrowth.incubator.world import World, slug
+from src.landscapes.undergrowth.cafe_store import CafeStore
+from src.landscapes.undergrowth.config import LANDSCAPE_NAME
+from src.landscapes.undergrowth.world import World, slug
 
 log = logging.getLogger("cell_art")
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 ART_DIR = ROOT / "web" / "public" / "assets" / "cells"
 URL_BASE = "/assets/cells"
 MODEL = "runware:101@1"

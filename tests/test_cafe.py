@@ -5,9 +5,9 @@ import random
 
 import pytest
 
-from src.landscapes.undergrowth.incubator.cafe import Cafe, pick_attendees
-from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
-from src.landscapes.undergrowth.incubator.store import Store
+from src.landscapes.undergrowth.cafe import Cafe, pick_attendees
+from src.landscapes.undergrowth.cafe_store import CafeStore
+from src.landscapes.undergrowth.store import Store
 
 IDS = [f"A00{i}" for i in range(1, 8)]
 

@@ -71,20 +71,20 @@ Visual overview of services, bot profiles, and ecosystem status.
 
 ---
 
-## Incubator Agents
+## Synths (the Undergrowth)
 
 Exploration agents that learn through reinforcement learning:
 
 **Run exploration:**
 
 ```bash
-python -m src.landscapes.undergrowth.incubator.explore -a A001
+python -m src.landscapes.undergrowth.explore -a A001
 ```
 
 **Observe activity:**
 
 ```bash
-python -m src.landscapes.undergrowth.incubator.observe episodes
+python -m src.landscapes.undergrowth.observe episodes
 ```
 
 **Agents:**

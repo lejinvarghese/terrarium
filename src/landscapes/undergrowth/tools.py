@@ -23,12 +23,12 @@ from pathlib import Path
 try:
     from dotenv import load_dotenv
 
-    env_path = Path(__file__).parent.parent.parent.parent / ".env"
+    env_path = Path(__file__).resolve().parents[3] / ".env"
     load_dotenv(env_path)
 except ImportError:
     pass  # dotenv not available, rely on shell environment
 
-from src.landscapes.undergrowth.incubator.config import (
+from src.landscapes.undergrowth.config import (
     TAVILY_KEY_ENV_VARS,
     USE_TAVILY,
     WEB_FETCH_MAX_CHARS,

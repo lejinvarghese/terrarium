@@ -5,9 +5,9 @@ import random
 
 import pytest
 
-from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
-from src.landscapes.undergrowth.incubator.council import Council
-from src.landscapes.undergrowth.incubator.world import (
+from src.landscapes.undergrowth.cafe_store import CafeStore
+from src.landscapes.undergrowth.council import Council
+from src.landscapes.undergrowth.world import (
     CELL_COUNT,
     World,
     alike,
@@ -77,7 +77,7 @@ def test_districts_are_flowers_of_seven(world):
 
 def test_founding_cells_are_built_and_frontier_touches_them(world):
     built = {c["name"] for c in world.settled()}
-    assert built == {"Quarks", "Intercom", "Journals"}
+    assert built == {"Quarks", "Intercom", "Journals", "Incubator"}
     taken = {(c["q"], c["r"]) for c in world.settled()}
     for spot in world.frontier():
         assert spot["status"] == "wild"
@@ -128,3 +128,18 @@ def test_a_failing_model_voids_the_motion(world):
         raise RuntimeError("gpu on fire")
 
     assert sit(world, broken)[0] is None
+
+
+def test_founding_cells_are_added_to_an_older_map(tmp_path):
+    store = CafeStore(tmp_path / "old.db", tmp_path / "logs")
+    first = World(store)
+    store.conn.execute(
+        "UPDATE world_cells SET status='wild', name=NULL, kind=NULL, purpose=NULL, blurb=NULL "
+        "WHERE name='Incubator'"
+    )
+    store.conn.commit()
+    assert first.cell_named("Incubator") is None
+    again = World(store)
+    assert again.cell_named("Incubator")["founded"] == "origin"
+    assert len([c for c in again.settled() if c["name"] == "Incubator"]) == 1
+    store.close()

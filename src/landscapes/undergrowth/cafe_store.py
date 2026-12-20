@@ -17,7 +17,7 @@ that exploration reads from.
 
 import json
 
-from src.landscapes.undergrowth.incubator.store import Store, _now
+from src.landscapes.undergrowth.store import Store, _now
 
 CAFE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS cafe_sessions (

@@ -24,8 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src.landscapes.undergrowth.incubator.cafe import Cafe
-from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
+from src.landscapes.undergrowth.cafe import Cafe
+from src.landscapes.undergrowth.cafe_store import CafeStore
 
 OPEN = re.compile(
     r"^(i found|i've found|today i|i noticed|i observed|i discovered|i stumbled|i came across|that's|that is|i agree|absolutely|great|i'm curious|i'm intrigued|i like how|it's fascinating)",

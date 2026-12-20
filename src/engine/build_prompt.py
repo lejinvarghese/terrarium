@@ -9,8 +9,7 @@ import click
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.engine import memory_store, user_db  # noqa: E402
-
-AGENTS_DIR = Path(__file__).resolve().parents[2] / ".claude" / "agents"
+from src.landscapes.canopy import AGENTS_DIR  # noqa: E402
 
 
 def render_now() -> str:

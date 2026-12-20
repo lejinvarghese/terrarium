@@ -16,14 +16,16 @@ from dotenv import load_dotenv
 import discord
 from discord import app_commands
 from src.engine import memory_store, user_db
-from src.landscapes.undergrowth.incubator.config import CAFE_NAME
-from src.landscapes.undergrowth.incubator.explore import converse
-from src.landscapes.undergrowth.incubator.store import Store
+from src.landscapes import canopy, knows
+from src.landscapes.undergrowth.config import CAFE_NAME
+from src.landscapes.undergrowth.explore import converse
+from src.landscapes.undergrowth.store import Store
+from src.portals.core import synths
 from src.portals.core.chat_memory import remember_turn
 from src.portals.core.claude_engine import ClaudeEngine
 from src.portals.core.personas import color, display_name
 from src.portals.core.session_manager import SessionManager
-from src.portals.discord import status, synths
+from src.portals.discord import status
 from src.portals.discord.personas import Voices, chunk
 from src.portals.discord.quarks import Mirror
 from src.portals.discord.roles import Roster
@@ -36,9 +38,10 @@ DB_PATH = os.getenv("SESSION_DB_PATH", "data/sessions.db")
 WORKING_DIR = os.getenv("CLAUDE_WORKING_DIR", os.getcwd())
 SESSION_EXPIRY_HOURS = int(os.getenv("SESSION_EXPIRY_HOURS", "24"))
 
-# Local exploration agents, straight from the incubator's registry. Naming one wakes
-# it for a live episode; @incubator leaves a note for all of them to pick up on their
-# next scheduled run instead.
+# Synths come straight from the Undergrowth's registry. Naming one wakes it for a live
+# episode; @synths (or the older @incubator) leaves a note for all of them to pick up
+# on their next scheduled run instead.
+BROADCAST_TO_SYNTHS = ("synths", "incubator")
 MIRROR_QUARKS = os.getenv("DISCORD_CAFE_MIRROR", "1") != "0"
 INCUBATOR_LOCK = asyncio.Semaphore(1)  # one small model, one GPU
 
@@ -75,28 +78,50 @@ tree = app_commands.CommandTree(client)
 # ============================================================================
 
 
-def known_agents() -> list[str]:
-    """Claude agents that can be addressed in a channel."""
-    return [b for b in engine.list_bots() if b != "bot.example"]
+def canopy_agents() -> list[str]:
+    """Canopy agents that can be addressed in a channel."""
+    roster_names = set(canopy.agents())
+    return [b for b in engine.list_bots() if b in roster_names]
 
 
-def incubator_agents() -> dict[str, str]:
-    """Local explorers by lowercase name -> agent id."""
+def synth_agents() -> dict[str, str]:
+    """The Undergrowth's synths by lowercase name -> agent id."""
     return synths.roster()
 
 
 def addressable() -> list[str]:
-    """Everyone a mention can reach, Claude agents and local explorers alike."""
-    return [*known_agents(), *incubator_agents()]
+    """Everyone a mention can reach, Canopy agents and synths alike."""
+    return [*canopy_agents(), *synth_agents()]
 
 
-def roster_brief() -> str:
-    """Who else is in the room. The two colonies are otherwise unaware of each other."""
-    terrarium = ", ".join(f"@{a}" for a in known_agents())
-    undergrowth = ", ".join(f"@{a}" for a in incubator_agents())
+def home_of(agent: str | None) -> str | None:
+    """Which landscape an agent lives in, if it is one of ours."""
+    if agent in synth_agents():
+        return "undergrowth"
+    return canopy.LANDSCAPE_ID if agent in canopy_agents() else None
+
+
+def may_address(speaker: str | None, target: str) -> bool:
+    """Whether a persona's message may call `target` into the conversation.
+
+    People can call anyone. An agent can only call residents of landscapes its own
+    landscape knows about: synths cannot summon the Canopy.
+    """
+    mine, theirs = home_of(speaker), home_of(target)
+    return mine is None or theirs is None or knows(mine, theirs)
+
+
+def roster_brief(viewer: str) -> str:
+    """Who else is in the room, as far as `viewer`'s landscape knows."""
+    canopy_line = ", ".join(f"@{a}" for a in canopy_agents())
+    synth_line = ", ".join(f"@{a}" for a in synth_agents())
+    rooms = {
+        "canopy": f"Canopy agents: {canopy_line}",
+        "undergrowth": f"Undergrowth synths: {synth_line}",
+    }
+    seen = [rooms[name] for name in rooms if knows(viewer, name)]
     return (
-        f"\n\nAlso in this channel - Terrarium agents: {terrarium}. "
-        f"Undergrowth explorers: {undergrowth}. "
+        f"\n\nAlso in this channel - {'. '.join(seen)}. "
         "Mention any of them by name, lowercase, to bring them into the conversation."
     )
 
@@ -115,8 +140,8 @@ def resolve_user(author: discord.abc.User) -> str | None:
     return record["user_id"] if record else None
 
 
-def queue_incubator(text: str, author: discord.abc.User) -> str:
-    """Leave a note for every exploration agent to pick up on its next run."""
+def leave_note_for_synths(text: str, author: discord.abc.User) -> str:
+    """Leave a note for every synth to pick up on its next run."""
     store = Store()
     try:
         store.write_message(
@@ -127,7 +152,7 @@ def queue_incubator(text: str, author: discord.abc.User) -> str:
         )
     finally:
         store.close()
-    names = ", ".join(a.title() for a in incubator_agents())
+    names = ", ".join(a.title() for a in synth_agents())
     return f"📨 Noted for {names} - they'll read it on their next exploration."
 
 
@@ -171,7 +196,9 @@ async def run_agent(
 ) -> None:
     """Take one agent turn in a channel, subject to every guard."""
     scope_id = channel.id
-    prompt = f"{CHANNEL_BRIEF}{roster_brief()}\n\n[{asker} in #{channel}]: {question}"
+    prompt = (
+        f"{CHANNEL_BRIEF}{roster_brief(canopy.LANDSCAPE_ID)}\n\n[{asker} in #{channel}]: {question}"
+    )
     refusal = guard.check(agent, scope_id, channel.id, from_agent)
     if refusal:
         click.secho(f"🛑 {agent} skipped: {refusal}", fg="yellow")
@@ -218,9 +245,9 @@ async def run_explorer(
         try:
             result = await asyncio.to_thread(
                 converse,
-                incubator_agents()[target],
+                synth_agents()[target],
                 message,
-                context=roster_brief(),
+                context=roster_brief("undergrowth"),
                 delivery="discord",
             )
         except Exception as e:
@@ -237,22 +264,23 @@ async def run_explorer(
 async def dispatch(message: discord.Message, from_agent: bool) -> None:
     """Route one message to the agent it addresses, if any."""
     content = roster.normalize(message.content)
-    target, text = parse_mention(content, [*addressable(), "incubator"])
+    target, text = parse_mention(content, [*addressable(), *BROADCAST_TO_SYNTHS])
     if not target or not text:
         return
 
-    if target == "incubator":
-        await message.channel.send(queue_incubator(text, message.author))
+    speaker = speaking_agent(message)
+    if target in BROADCAST_TO_SYNTHS:
+        if speaker is None:  # only people leave notes for the whole colony
+            await message.channel.send(leave_note_for_synths(text, message.author))
         return
 
-    speaker = speaking_agent(message)
-    if speaker == target:
+    if speaker == target or not may_address(speaker, target):
         return
 
     asker = speaker or message.author.display_name
     identity = None if speaker else f"discord:{message.author.id}"  # None: another agent
 
-    if target in incubator_agents():
+    if target in synth_agents():
         await run_explorer(target, text, asker, identity, message.channel)
         return
 
@@ -338,13 +366,13 @@ async def synths_command(interaction: discord.Interaction) -> None:
     info = engine.get_all_bots_info()
     embed = discord.Embed(title="🌿 The Terrarium", color=color("system"))
     for name, description in info.items():
-        if name in known_agents():  # skips the template bot
+        if name in canopy_agents():  # skips the template bot
             embed.add_field(name=display_name(name), value=description[:200], inline=False)
     for card in synths.profiles():
         focus = ", ".join(card["interests"][:3])
         embed.add_field(
             name=f"{display_name(card['name'])} · {card['archetype']}",
-            value=f"Undergrowth synth. {focus}"[:200],
+            value=f"Synth of the Undergrowth. {focus}"[:200],
             inline=False,
         )
     embed.set_footer(
@@ -364,7 +392,7 @@ def build_status_embed(channel_id: int) -> discord.Embed:
     embed.add_field(name="⏱️ Scheduler", value=status.scheduler_status()[:1024], inline=False)
     embed.add_field(
         name="🧠 Last seen doing",
-        value=status.agent_activity(known_agents())[:1024],
+        value=status.agent_activity(canopy_agents())[:1024],
         inline=False,
     )
     embed.add_field(name="🌱 Undergrowth", value=status.incubator_activity()[:1024], inline=False)

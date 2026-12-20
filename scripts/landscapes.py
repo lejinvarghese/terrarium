@@ -46,16 +46,8 @@ def cmd_status():
         print(f"{lid}")
         print(f'  Path: {config["path"]}')
 
-        # Check for bots
-        bots_path = config["path"] / "bots"
-        if bots_path.exists():
-            bot_files = list(bots_path.glob("*.md"))
-            print(f"  Bots: {len(bot_files)}")
-
-        # Check for incubator
-        incubator_path = config["path"] / "incubator"
-        if incubator_path.exists():
-            print("  Incubator: ✓")
+        print(f'  Residents: {config["residents"]} ({config["substrate"]})')
+        print(f'  Aware of: {", ".join(config.get("aware_of") or []) or "nothing"}')
 
         print()
 

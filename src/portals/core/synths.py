@@ -1,10 +1,10 @@
-"""The local synthetics, read from the incubator's own registry.
+"""The synths of the Undergrowth, read from its resident registry.
 
 The portal never keeps its own list of them: whoever joins the colony can be
 mentioned, listed and mirrored without touching the bot.
 """
 
-from src.landscapes.undergrowth.incubator.agents import agent_registry
+from src.landscapes.undergrowth.agents import agent_registry
 
 
 def roster() -> dict[str, str]:

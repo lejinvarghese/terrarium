@@ -17,7 +17,7 @@ Each persona is split in two, because an agent is not only its daily job:
 """
 
 from src.core.agents import AgentRegistry
-from src.landscapes.undergrowth.incubator.config import LANDSCAPE_NAME
+from src.landscapes.undergrowth.config import LANDSCAPE_NAME
 
 AGENT_PERSONAS = {
     "A001": {

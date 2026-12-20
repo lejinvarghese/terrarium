@@ -38,7 +38,7 @@ STEP_TIMEOUT = 120  # seconds per model turn (soft, best-effort)
 # ---------------------------------------------------------------------------
 # Storage (SQLite + JSONL logs) — everything is logged for observation
 # ---------------------------------------------------------------------------
-_ROOT = Path(__file__).resolve().parents[3].parent  # repo root
+_ROOT = Path(__file__).resolve().parents[3]  # repo root
 DATA_DIR = _ROOT / "data"
 DB_PATH = DATA_DIR / "incubator_lean.db"
 LOG_DIR = DATA_DIR / "incubator_logs"

@@ -14,11 +14,11 @@ from pathlib import Path
 from src.core import activity
 from src.engine import memory_store
 from src.engine.scheduler import RUN_LOG
-from src.landscapes.undergrowth.incubator.cafe_store import CafeStore
-from src.landscapes.undergrowth.incubator.config import LANDSCAPE_NAME
-from src.landscapes.undergrowth.incubator.store import Store
+from src.landscapes.undergrowth.cafe_store import CafeStore
+from src.landscapes.undergrowth.config import LANDSCAPE_NAME
+from src.landscapes.undergrowth.store import Store
+from src.portals.core import synths
 from src.portals.core.personas import display_name
-from src.portals.discord import synths
 
 SCHEDULE_PATH = Path(__file__).parent.parent.parent.parent / "configs" / "schedule.json"
 NEVER = datetime.fromtimestamp(0, UTC)  # sorts after everything real
