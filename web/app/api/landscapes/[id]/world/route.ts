@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/utils/auth";
 import { landscapeDbPath, landscapeWorldFile } from "@/utils/landscapes";
 import { readFile } from "fs/promises";
 import Database from "better-sqlite3";
@@ -16,11 +15,10 @@ const parseList = (raw: string | null): unknown[] => {
 
 /** The landscape map: every cell slot, the districts, and the council's recent motions. */
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: { id: string } },
 ) {
-  // A landscape whose cells are services publishes a map anyone can see; opening a
-  // service is what asks for access.
+  // A landscape whose cells are services has its map in a generated file.
   const worldFile = landscapeWorldFile(params.id);
   if (worldFile) {
     try {
@@ -28,9 +26,6 @@ export async function GET(
     } catch {
       return NextResponse.json({ cells: [], districts: [], proposals: [] });
     }
-  }
-  if (!isAuthenticated(request)) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
   const dbPath = landscapeDbPath(params.id);
   if (!dbPath) {

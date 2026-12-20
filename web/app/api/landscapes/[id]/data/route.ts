@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/utils/auth";
 import { landscapeDbPath } from "@/utils/landscapes";
 import Database from "better-sqlite3";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: { id: string } },
+) {
   const tag = `[landscapes/${params.id}/data]`;
   console.log(`${tag} Request received`);
-  if (!isAuthenticated(request)) {
-    console.log(`${tag} Not authenticated`);
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  }
   const dbPath = landscapeDbPath(params.id);
   if (!dbPath) {
     return NextResponse.json({ error: "Unknown landscape" }, { status: 404 });
@@ -28,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       SELECT DISTINCT agent_id, agent_name
       FROM episodes
       ORDER BY agent_id
-    `
+    `,
       )
       .all();
     console.log(`${tag} Agents loaded:`, agents.length);
@@ -41,7 +39,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       FROM messages
       ORDER BY ts DESC
       LIMIT 100
-    `
+    `,
       )
       .all();
 
@@ -53,7 +51,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       FROM journal
       ORDER BY day DESC
       LIMIT 50
-    `
+    `,
       )
       .all();
 
@@ -66,13 +64,14 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       WHERE kind = 'tool'
       GROUP BY tool_name
       ORDER BY count DESC
-    `
+    `,
       )
       .all();
 
     // Counts cover every message; the list above is only the latest 100
-    const messageTotal = (db.prepare("SELECT COUNT(*) AS n FROM messages").get() as { n: number })
-      .n;
+    const messageTotal = (
+      db.prepare("SELECT COUNT(*) AS n FROM messages").get() as { n: number }
+    ).n;
     const messagesBySender = db
       .prepare(
         `
@@ -80,7 +79,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       FROM messages
       GROUP BY name
       ORDER BY count DESC
-    `
+    `,
       )
       .all();
 
@@ -95,18 +94,20 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         FROM cafe_posts
         WHERE kind = 'say' AND agent_id IS NOT NULL AND to_agent IS NOT NULL
         GROUP BY agent_id, to_agent
-      `
+      `,
         )
         .all() as { from_id: string; to_name: string; count: number }[];
       const idByName = new Map(
         (agents as { agent_id: string; agent_name: string }[]).map((a) => [
           a.agent_name.toLowerCase(),
           a.agent_id,
-        ])
+        ]),
       );
       cafeInteractions = rows.flatMap((r) => {
         const to = idByName.get(r.to_name.toLowerCase());
-        return to && to !== r.from_id ? [{ from: r.from_id, to, count: r.count }] : [];
+        return to && to !== r.from_id
+          ? [{ from: r.from_id, to, count: r.count }]
+          : [];
       });
     } catch {
       // no cafe tables yet

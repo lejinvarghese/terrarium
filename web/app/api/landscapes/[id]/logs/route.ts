@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/utils/auth";
 import { landscapeObservationsPath } from "@/utils/landscapes";
 import Database from "better-sqlite3";
 
@@ -22,9 +21,6 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } },
 ) {
-  if (!isAuthenticated(request)) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  }
   const dbPath = landscapeObservationsPath(params.id);
   if (!dbPath) {
     return NextResponse.json({ error: "Unknown landscape" }, { status: 404 });

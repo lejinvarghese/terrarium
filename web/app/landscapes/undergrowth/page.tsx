@@ -6,7 +6,6 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import styles from "@/components/landscapes/landscape.module.css";
 import Navigation from "@/components/navigation/Navigation";
-import SecureAccessModal from "@/components/ui/SecureAccessModal";
 import NetworkGraph from "@/components/visualizations/NetworkGraph";
 import LandscapeHeader from "@/components/landscapes/LandscapeHeader";
 import LandscapeSwitcher from "@/components/landscapes/LandscapeSwitcher";
@@ -113,9 +112,6 @@ function Markdown({ children }: { children: string }) {
 }
 
 export default function UndergrowthPage() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [showAccessModal, setShowAccessModal] = useState(true);
-
   const [agents, setAgents] = useState<Agent[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [journals, setJournals] = useState<Journal[]>([]);
@@ -134,24 +130,7 @@ export default function UndergrowthPage() {
     "messages" | "journals" | "cafe" | "world"
   >("world");
 
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const response = await fetch("/api/auth/session", {
-          credentials: "same-origin",
-        });
-        const data = await response.json();
-        if (data.authenticated) {
-          setIsAuthenticated(true);
-          setShowAccessModal(false);
-        }
-      } catch {}
-    };
-    checkAuth();
-  }, []);
-
   const fetchData = useCallback(async () => {
-    if (!isAuthenticated) return;
     try {
       const res = await fetch("/api/landscapes/undergrowth/data");
       const data = await res.json();
@@ -165,7 +144,7 @@ export default function UndergrowthPage() {
     } catch (e) {
       console.error(e);
     }
-  }, [isAuthenticated]);
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -216,33 +195,6 @@ export default function UndergrowthPage() {
     if (found) return found.agent_name;
     return targetStr.split("(")[0].trim();
   };
-
-  if (!isAuthenticated) {
-    return (
-      <>
-        <Navigation />
-        <div className={styles.lockedContainer}>
-          <GridTrail
-            cellSize={50}
-            trailColor="#EBFA1D"
-            fadeSpeed={0.05}
-            trailRadius={3}
-          />
-          <div className={styles.lockedContent}>
-            <div className={styles.lockIcon}>🔒</div>
-            <h1 className={styles.lockedTitle}>ACCESS DENIED</h1>
-            <p className={styles.lockedMessage}>Awaiting authentication...</p>
-          </div>
-        </div>
-        <SecureAccessModal
-          isOpen={showAccessModal}
-          onClose={() => setShowAccessModal(false)}
-          targetUrl="/landscapes/undergrowth"
-          onAuthenticated={() => setIsAuthenticated(true)}
-        />
-      </>
-    );
-  }
 
   return (
     <>
