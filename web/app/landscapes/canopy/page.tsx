@@ -1,199 +1,179 @@
 "use client";
 
-import React, { useState } from "react";
-import Image from "next/image";
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import { bots } from "@/data/bots";
+import styles from "@/components/landscapes/landscape.module.css";
+import Navigation from "@/components/navigation/Navigation";
 import LandscapeHeader from "@/components/landscapes/LandscapeHeader";
-import styles from "./canopy.module.css";
+import LandscapeSwitcher from "@/components/landscapes/LandscapeSwitcher";
+import SummaryCard from "@/components/landscapes/SummaryCard";
+import AgentHoverCard from "@/components/landscapes/AgentHoverCard";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
 });
 
+type HoverState = { id: string; x: number; y: number } | null;
+
+function Section({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div className={styles.feedItem}>
+      <div className={styles.feedHeader}>
+        <span className={styles.feedAgent}>{title}</span>
+      </div>
+      <div className={styles.feedContent}>
+        <ul>
+          {items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export default function CanopyPage() {
-  const [selectedBot, setSelectedBot] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hover, setHover] = useState<HoverState>(null);
 
-  const openBotModal = (botId: string) => {
-    setSelectedBot(botId);
-  };
-
-  const closeBotModal = () => {
-    setSelectedBot(null);
-  };
-
-  const activeBotData = bots.find((bot) => bot.id === selectedBot);
+  const active = bots.find((bot) => bot.id === selected);
+  const hovered = bots.find((bot) => bot.id === hover?.id);
 
   return (
-    <main className={styles.main}>
-      <GridTrail
-        cellSize={50}
-        trailColor="#EBFA1D"
-        fadeSpeed={0.05}
-        trailRadius={3}
-      />
+    <>
+      <Navigation />
+      <div className={styles.container}>
+        <GridTrail
+          cellSize={50}
+          trailColor="#00FFF2"
+          fadeSpeed={0.05}
+          trailRadius={3}
+        />
 
-      <LandscapeHeader
-        title="canopy"
-        tagline="Above the undergrowth the canopy takes in the light. These minds face outward - to you, your day and the physical world."
-        backHref="/landscapes"
-        backLabel="landscapes"
-      />
+        <LandscapeHeader
+          variant="bar"
+          title="landscapes"
+          backHref="/"
+          backLabel="home"
+        />
+        <LandscapeSwitcher current="canopy" />
 
-      {/* Horizontal Profile Cards */}
-      <section className={styles.profilesHeader}>
-        <div className={styles.profilesScroll}>
-          {bots.map((bot) => (
-            <div
-              key={`profile-${bot.id}`}
-              className={`${styles.profileCard} cursor-hover`}
-              onClick={() => openBotModal(bot.id)}
-              style={
-                {
-                  "--bot-color": bot.color,
-                } as React.CSSProperties
-              }
+        <div className={styles.dashboardSection}>
+          <div className={styles.summaryCards}>
+            <SummaryCard
+              label="Active Agents"
+              value={bots.length}
+              data={bots.map((bot) => ({ name: bot.name, count: 1 }))}
+            />
+          </div>
+        </div>
+
+        <div className={styles.grid}>
+          <div className={styles.panel}>
+            <h2
+              className={`${styles.panelTitle} ${styles.panelTitleClickable} ${!selected ? styles.active : ""}`}
+              onClick={() => setSelected(null)}
+              title="Show all agents"
             >
-              <div className={styles.profileCardInner}>
-                <Image
-                  src={bot.image}
-                  alt={`${bot.name} profile`}
-                  width={200}
-                  height={250}
-                  className={styles.profileCardImage}
-                />
-                <div className={styles.profileOverlay}>
-                  <div className={styles.overlayText}>
-                    <span className={styles.overlayName}>{bot.name}</span>
-                    <span className={styles.overlayRole}>{bot.role}</span>
+              Agents
+            </h2>
+            <div className={styles.agentList}>
+              {bots.map((bot) => (
+                <div
+                  key={bot.id}
+                  className={`${styles.agentCard} ${selected === bot.id ? styles.active : ""}`}
+                  onClick={() => setSelected(bot.id)}
+                  onMouseEnter={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setHover({ id: bot.id, x: r.right + 10, y: r.top });
+                  }}
+                  onMouseLeave={() => setHover(null)}
+                >
+                  <img
+                    src={bot.image}
+                    alt={bot.name}
+                    className={styles.agentAvatar}
+                    onError={(e) =>
+                      (e.currentTarget.style.visibility = "hidden")
+                    }
+                  />
+                  <div className={styles.agentInfo}>
+                    <div className={styles.agentId}>{bot.role}</div>
+                    <h3 className={styles.agentName}>{bot.name}</h3>
                   </div>
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Bots Grid */}
-      <section className={styles.botsGrid}>
-        {bots.map((bot, index) => (
-          <div
-            key={bot.id}
-            className={`${styles.botCard} cursor-hover`}
-            style={{
-              animationDelay: `${index * 0.1}s`,
-              borderColor: bot.color,
-            }}
-            onClick={() => openBotModal(bot.id)}
-          >
-            <div className={styles.botImage}>
-              <Image
-                src={bot.image}
-                alt={`${bot.name} profile`}
-                width={200}
-                height={250}
-                className={styles.profileImg}
-              />
-            </div>
-            <h3 className={styles.botName} style={{ color: bot.color }}>
-              {bot.name}
-            </h3>
-            <p className={styles.botRole}>{bot.role}</p>
-            <p className={styles.botTagline}>{bot.tagline}</p>
-            <div className={styles.botDomains}>
-              {bot.domains.slice(0, 3).map((domain) => (
-                <span key={domain} className={styles.domainTag}>
-                  {domain}
-                </span>
               ))}
             </div>
           </div>
-        ))}
-      </section>
 
-      {/* Bot Detail Modal */}
-      {selectedBot && activeBotData && (
-        <div className={styles.modal} onClick={closeBotModal}>
-          <div
-            className={styles.modalContent}
-            onClick={(e) => e.stopPropagation()}
-            style={{ borderColor: activeBotData.color }}
-          >
-            <button
-              className={`${styles.closeButton} cursor-hover`}
-              onClick={closeBotModal}
-            >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M18 6L6 18M6 6L18 18"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-
-            <div className={styles.modalHeader}>
-              <div className={styles.modalImage}>
-                <Image
-                  src={activeBotData.image}
-                  alt={`${activeBotData.name} profile`}
-                  width={150}
-                  height={188}
-                  className={styles.profileImg}
-                />
-              </div>
-              <div>
-                <h2
-                  className={styles.modalTitle}
-                  style={{ color: activeBotData.color }}
-                >
-                  {activeBotData.name}
-                </h2>
-                <p className={styles.modalRole}>{activeBotData.role}</p>
-              </div>
+          <div className={styles.panelFeed}>
+            <div className={styles.feedTabs}>
+              <button className={`${styles.feedTab} ${styles.active}`}>
+                {active ? active.name : "Canopy"}
+              </button>
             </div>
 
-            <p className={styles.modalTagline}>{activeBotData.tagline}</p>
-            <p className={styles.modalDescription}>
-              {activeBotData.description}
-            </p>
+            <div className={styles.feedList}>
+              {!active && (
+                <>
+                  <div className={styles.feedItem}>
+                    <div className={styles.feedContent}>
+                      Above the undergrowth the canopy takes in the light. These
+                      minds face outward - to you, your day and the physical
+                      world. Choose an agent on the left.
+                    </div>
+                  </div>
+                  {bots.map((bot) => (
+                    <div
+                      key={bot.id}
+                      className={styles.feedItem}
+                      onClick={() => setSelected(bot.id)}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <div className={styles.feedHeader}>
+                        <span className={styles.feedAgent}>{bot.name}</span>
+                        <span className={styles.feedTime}>{bot.role}</span>
+                      </div>
+                      <div className={styles.feedContent}>{bot.tagline}</div>
+                    </div>
+                  ))}
+                </>
+              )}
 
-            <div className={styles.modalSection}>
-              <h3 className={styles.modalSectionTitle}>Personality</h3>
-              <ul className={styles.modalList}>
-                {activeBotData.personality.map((trait) => (
-                  <li key={trait}>{trait}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className={styles.modalSection}>
-              <h3 className={styles.modalSectionTitle}>Core Capabilities</h3>
-              <ul className={styles.modalList}>
-                {activeBotData.capabilities.map((capability) => (
-                  <li key={capability}>{capability}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className={styles.modalSection}>
-              <h3 className={styles.modalSectionTitle}>Domains of Expertise</h3>
-              <div className={styles.modalDomains}>
-                {activeBotData.domains.map((domain) => (
-                  <span
-                    key={domain}
-                    className={styles.modalDomainTag}
-                    style={{ borderColor: activeBotData.color }}
-                  >
-                    {domain}
-                  </span>
-                ))}
-              </div>
+              {active && (
+                <>
+                  <div className={styles.feedItem}>
+                    <div className={styles.feedHeader}>
+                      <span className={styles.feedAgent}>{active.role}</span>
+                    </div>
+                    <div className={styles.feedContent}>
+                      <p>{active.tagline}</p>
+                      <p>{active.description}</p>
+                    </div>
+                  </div>
+                  <Section title="Personality" items={active.personality} />
+                  <Section
+                    title="Core Capabilities"
+                    items={active.capabilities}
+                  />
+                  <Section title="Domains" items={active.domains} />
+                </>
+              )}
             </div>
           </div>
         </div>
+      </div>
+      {hover && hovered && (
+        <AgentHoverCard
+          image={hovered.image}
+          name={hovered.name}
+          subtitle={hovered.role}
+          tags={hovered.domains.slice(0, 4)}
+          x={hover.x}
+          y={hover.y}
+        />
       )}
-    </main>
+    </>
   );
 }

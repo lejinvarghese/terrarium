@@ -4,12 +4,14 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
-import styles from "./undergrowth.module.css";
+import styles from "@/components/landscapes/landscape.module.css";
 import Navigation from "@/components/navigation/Navigation";
 import SecureAccessModal from "@/components/ui/SecureAccessModal";
 import NetworkGraph from "@/components/visualizations/NetworkGraph";
 import LandscapeHeader from "@/components/landscapes/LandscapeHeader";
+import LandscapeSwitcher from "@/components/landscapes/LandscapeSwitcher";
+import SummaryCard from "@/components/landscapes/SummaryCard";
+import AgentHoverCard from "@/components/landscapes/AgentHoverCard";
 import CafeView from "@/components/landscapes/undergrowth/CafeView";
 import WorldMap from "@/components/landscapes/undergrowth/WorldMap";
 
@@ -88,64 +90,8 @@ const AGENT_PROFILES: Record<
   },
 };
 
-const COLORS = [
-  "#EBFA1D",
-  "#00FFF2",
-  "#B565D8",
-  "#06D6A0",
-  "#FF6B35",
-  "#E63946",
-  "#50C878",
-];
-
 const DEFAULT_LANDSCAPE = "The Undergrowth";
 const AGENT_LANDSCAPE: Record<string, string> = {};
-
-function SummaryCard({
-  label,
-  value,
-  data,
-}: {
-  label: string;
-  value: number;
-  data: { name: string; count: number }[];
-}) {
-  return (
-    <div className={styles.summaryCard}>
-      <div className={styles.cardLabel}>{label}</div>
-      <div className={styles.cardValue}>{value}</div>
-      <div className={styles.chartContainer}>
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              dataKey="count"
-              nameKey="name"
-              cx="50%"
-              cy="50%"
-              innerRadius="55%"
-              outerRadius="85%"
-              paddingAngle={data.length > 1 ? 3 : 0}
-              stroke="none"
-            >
-              {data.map((_, index) => (
-                <Cell key={index} fill={COLORS[index % COLORS.length]} />
-              ))}
-            </Pie>
-            <Tooltip
-              contentStyle={{
-                background: "rgba(10,10,10,0.9)",
-                border: "1px solid #EBFA1D",
-                borderRadius: "4px",
-              }}
-              itemStyle={{ color: "#EBFA1D" }}
-            />
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
 
 type HoverState = { id: string; x: number; y: number } | null;
 
@@ -311,10 +257,11 @@ export default function UndergrowthPage() {
 
         <LandscapeHeader
           variant="bar"
-          title="undergrowth"
-          backHref="/landscapes"
-          backLabel="landscapes"
+          title="landscapes"
+          backHref="/"
+          backLabel="home"
         />
+        <LandscapeSwitcher current="undergrowth" />
 
         {/* Top Section: Dashboard Cards & Network Graph */}
         <div className={styles.dashboardSection}>
@@ -491,51 +438,15 @@ export default function UndergrowthPage() {
         </div>
       </div>
       {hover && AGENT_PROFILES[hover.id] && (
-        <HoverCard
-          profile={AGENT_PROFILES[hover.id]}
+        <AgentHoverCard
+          image={AGENT_PROFILES[hover.id].image}
           name={agents.find((a) => a.agent_id === hover.id)?.agent_name || ""}
+          subtitle={AGENT_PROFILES[hover.id].archetype}
+          tags={AGENT_PROFILES[hover.id].interests}
           x={hover.x}
           y={hover.y}
         />
       )}
     </>
-  );
-}
-
-function HoverCard({
-  profile,
-  name,
-  x,
-  y,
-}: {
-  profile: { image: string; archetype: string; interests: string[] };
-  name: string;
-  x: number;
-  y: number;
-}) {
-  const left = Math.min(x, window.innerWidth - 300);
-  const top = Math.min(y, window.innerHeight - 200);
-  return (
-    <div className={styles.agentHoverCard} style={{ left, top }}>
-      <div className={styles.hoverHeader}>
-        <img
-          src={profile.image}
-          alt={name}
-          className={styles.hoverAvatar}
-          onError={(e) => (e.currentTarget.style.visibility = "hidden")}
-        />
-        <div>
-          <h4 className={styles.hoverName}>{name}</h4>
-          <span className={styles.hoverArchetype}>{profile.archetype}</span>
-        </div>
-      </div>
-      <div className={styles.hoverInterests}>
-        {profile.interests.map((interest) => (
-          <span key={interest} className={styles.hoverInterestTag}>
-            {interest}
-          </span>
-        ))}
-      </div>
-    </div>
   );
 }

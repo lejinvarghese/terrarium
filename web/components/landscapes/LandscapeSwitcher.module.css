@@ -1,0 +1,100 @@
+.switcher {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin: 0 0 1.5rem;
+  padding: 0.6rem 1rem;
+  background: rgba(20, 20, 20, 0.8);
+  border: 1px solid rgba(235, 250, 29, 0.1);
+  border-radius: 8px;
+  position: relative;
+  z-index: 10;
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+}
+
+.label {
+  font-size: 0.7rem;
+  letter-spacing: 0.15em;
+  color: #888;
+  text-transform: lowercase;
+}
+
+.row {
+  display: flex;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    "hex name"
+    "hex sub";
+  column-gap: 0.6rem;
+  align-items: center;
+  color: #fff;
+  text-decoration: none;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+.item:hover,
+.item[data-selected="true"] {
+  opacity: 1;
+}
+
+.hex {
+  grid-area: hex;
+  overflow: visible;
+}
+
+.name {
+  grid-area: name;
+  align-self: end;
+  font-size: 0.8rem;
+  text-transform: lowercase;
+}
+.sub {
+  grid-area: sub;
+  align-self: start;
+  font-size: 0.65rem;
+  color: #888;
+}
+
+/* built: the look of a built cell on the map */
+.built {
+  fill: currentColor;
+  fill-opacity: 0.12;
+  stroke: currentColor;
+  stroke-opacity: 0.9;
+  stroke-width: 1.5px;
+  transition:
+    fill-opacity 0.2s,
+    stroke-width 0.2s;
+}
+.item:hover .built,
+.built[data-selected="true"] {
+  fill-opacity: 0.3;
+  stroke-width: 2.4px;
+}
+.built[data-selected="true"] {
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+/* dormant: the look of a wild cell */
+.wild {
+  fill: rgba(255, 255, 255, 0.015);
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 1px;
+  stroke-dasharray: 3 4;
+}
+.dormant {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.count {
+  fill: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
