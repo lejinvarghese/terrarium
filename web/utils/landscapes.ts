@@ -30,6 +30,11 @@ const STORES = new Map<string, LandscapeStores>([
   ],
 ]);
 
+/** Landscapes whose map is a generated file rather than a database. */
+const WORLD_FILES = new Map<string, string[]>([
+  ["canopy", ["src", "landscapes", "canopy", "world.json"]],
+]);
+
 const fromRepoRoot = (segments: string[]) =>
   join(process.cwd(), "..", ...segments);
 
@@ -43,4 +48,10 @@ export function landscapeDbPath(id: string): string | null {
 export function landscapeObservationsPath(id: string): string | null {
   const stores = STORES.get(id);
   return stores ? fromRepoRoot(stores.observations) : null;
+}
+
+/** Absolute path of a landscape's generated map file, or null if its map lives in a database. */
+export function landscapeWorldFile(id: string): string | null {
+  const file = WORLD_FILES.get(id);
+  return file ? fromRepoRoot(file) : null;
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/utils/auth";
-import { landscapeDbPath } from "@/utils/landscapes";
+import { landscapeDbPath, landscapeWorldFile } from "@/utils/landscapes";
+import { readFile } from "fs/promises";
 import Database from "better-sqlite3";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,16 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } },
 ) {
+  // A landscape whose cells are services publishes a map anyone can see; opening a
+  // service is what asks for access.
+  const worldFile = landscapeWorldFile(params.id);
+  if (worldFile) {
+    try {
+      return NextResponse.json(JSON.parse(await readFile(worldFile, "utf-8")));
+    } catch {
+      return NextResponse.json({ cells: [], districts: [], proposals: [] });
+    }
+  }
   if (!isAuthenticated(request)) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }

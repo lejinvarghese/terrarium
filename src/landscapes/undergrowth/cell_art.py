@@ -52,7 +52,7 @@ def art_prompt(cell: dict) -> str:
     return f"{cell['name']}: {cell['blurb']} ({scene}). {STYLE}"
 
 
-async def _render(prompt: str) -> str:
+async def render_image(prompt: str) -> str:
     from runware import IImageInference, Runware
 
     runware = Runware(api_key=os.getenv("RUNWARE_API_KEY"))
@@ -71,7 +71,7 @@ async def _render(prompt: str) -> str:
     return images[0].imageURL
 
 
-async def _fetch(url: str, path: Path) -> None:
+async def download(url: str, path: Path) -> None:
     async with httpx.AsyncClient(timeout=60, follow_redirects=True) as http:
         resp = await http.get(url)
         resp.raise_for_status()
@@ -81,7 +81,7 @@ async def _fetch(url: str, path: Path) -> None:
 
 async def _paint(cell: dict) -> str:
     path = ART_DIR / f"{slug(cell['name'])}.jpg"
-    await _fetch(await _render(art_prompt(cell)), path)
+    await download(await render_image(art_prompt(cell)), path)
     return f"{URL_BASE}/{path.name}"
 
 

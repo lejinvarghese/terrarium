@@ -27,6 +27,11 @@ export const SERVICE_CONFIG = {
     botUsername: "casper_whispers_bot",
     url: "https://t.me/casper_whispers_bot",
   },
+  discord: {
+    // The invite to the Terrarium's Discord server; set NEXT_PUBLIC_DISCORD_INVITE_URL to point at it.
+    url:
+      process.env.NEXT_PUBLIC_DISCORD_INVITE_URL || "https://discord.com/app",
+  },
   ollama: {
     port: 11434,
   },

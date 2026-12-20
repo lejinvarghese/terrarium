@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { bots } from "@/data/bots";
 import styles from "@/components/landscapes/landscape.module.css";
 import Navigation from "@/components/navigation/Navigation";
@@ -9,6 +10,9 @@ import LandscapeHeader from "@/components/landscapes/LandscapeHeader";
 import LandscapeSwitcher from "@/components/landscapes/LandscapeSwitcher";
 import SummaryCard from "@/components/landscapes/SummaryCard";
 import AgentHoverCard from "@/components/landscapes/AgentHoverCard";
+import WorldMap from "@/components/landscapes/WorldMap";
+import SecureAccessModal from "@/components/ui/SecureAccessModal";
+import { CANOPY_SERVICES } from "@/components/landscapes/canopy/services";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
@@ -36,6 +40,21 @@ function Section({ title, items }: { title: string; items: string[] }) {
 export default function CanopyPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [hover, setHover] = useState<HoverState>(null);
+  const [tab, setTab] = useState<"world" | "profiles">("world");
+  const [opening, setOpening] = useState<string | null>(null);
+  const router = useRouter();
+
+  // The map names a cell's keepers by agent id; here that is the bot's id.
+  const residents = useMemo(
+    () => bots.map((bot) => ({ agent_id: bot.id, agent_name: bot.name })),
+    [],
+  );
+  const openService = (id: string) => {
+    const service = CANOPY_SERVICES[id];
+    if (!service) return;
+    if (service.secure) setOpening(id);
+    else router.push(service.url);
+  };
 
   const active = bots.find((bot) => bot.id === selected);
   const hovered = bots.find((bot) => bot.id === hover?.id);
@@ -109,61 +128,89 @@ export default function CanopyPage() {
 
           <div className={styles.panelFeed}>
             <div className={styles.feedTabs}>
-              <button className={`${styles.feedTab} ${styles.active}`}>
-                {active ? active.name : "Canopy"}
+              <button
+                className={`${styles.feedTab} ${tab === "world" ? styles.active : ""}`}
+                onClick={() => setTab("world")}
+              >
+                Landscape
+              </button>
+              <button
+                className={`${styles.feedTab} ${tab === "profiles" ? styles.active : ""}`}
+                onClick={() => setTab("profiles")}
+              >
+                {active ? active.name : "Synths"}
               </button>
             </div>
 
-            <div className={styles.feedList}>
-              {!active && (
-                <>
-                  <div className={styles.feedItem}>
-                    <div className={styles.feedContent}>
-                      Above the undergrowth the canopy takes in the light. These
-                      minds face outward - to you, your day and the physical
-                      world. Choose a synth on the left.
-                    </div>
-                  </div>
-                  {bots.map((bot) => (
-                    <div
-                      key={bot.id}
-                      className={styles.feedItem}
-                      onClick={() => setSelected(bot.id)}
-                      style={{ cursor: "pointer" }}
-                    >
-                      <div className={styles.feedHeader}>
-                        <span className={styles.feedAgent}>{bot.name}</span>
-                        <span className={styles.feedTime}>{bot.role}</span>
-                      </div>
-                      <div className={styles.feedContent}>{bot.tagline}</div>
-                    </div>
-                  ))}
-                </>
-              )}
+            {tab === "world" && (
+              <WorldMap
+                landscape="canopy"
+                agents={residents}
+                selectedAgent={selected}
+                onOpenService={openService}
+              />
+            )}
 
-              {active && (
-                <>
-                  <div className={styles.feedItem}>
-                    <div className={styles.feedHeader}>
-                      <span className={styles.feedAgent}>{active.role}</span>
+            {tab === "profiles" && (
+              <div className={styles.feedList}>
+                {!active && (
+                  <>
+                    <div className={styles.feedItem}>
+                      <div className={styles.feedContent}>
+                        Above the undergrowth the canopy takes in the light.
+                        These minds face outward - to you, your day and the
+                        physical world. Choose a synth on the left.
+                      </div>
                     </div>
-                    <div className={styles.feedContent}>
-                      <p>{active.tagline}</p>
-                      <p>{active.description}</p>
+                    {bots.map((bot) => (
+                      <div
+                        key={bot.id}
+                        className={styles.feedItem}
+                        onClick={() => setSelected(bot.id)}
+                        style={{ cursor: "pointer" }}
+                      >
+                        <div className={styles.feedHeader}>
+                          <span className={styles.feedAgent}>{bot.name}</span>
+                          <span className={styles.feedTime}>{bot.role}</span>
+                        </div>
+                        <div className={styles.feedContent}>{bot.tagline}</div>
+                      </div>
+                    ))}
+                  </>
+                )}
+
+                {active && (
+                  <>
+                    <div className={styles.feedItem}>
+                      <div className={styles.feedHeader}>
+                        <span className={styles.feedAgent}>{active.role}</span>
+                      </div>
+                      <div className={styles.feedContent}>
+                        <p>{active.tagline}</p>
+                        <p>{active.description}</p>
+                      </div>
                     </div>
-                  </div>
-                  <Section title="Personality" items={active.personality} />
-                  <Section
-                    title="Core Capabilities"
-                    items={active.capabilities}
-                  />
-                  <Section title="Domains" items={active.domains} />
-                </>
-              )}
-            </div>
+                    <Section title="Personality" items={active.personality} />
+                    <Section
+                      title="Core Capabilities"
+                      items={active.capabilities}
+                    />
+                    <Section title="Domains" items={active.domains} />
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
+      {opening && CANOPY_SERVICES[opening] && (
+        <SecureAccessModal
+          isOpen
+          onClose={() => setOpening(null)}
+          targetUrl={CANOPY_SERVICES[opening].url}
+          title="ACCESS"
+        />
+      )}
       {hover && hovered && (
         <AgentHoverCard
           image={hovered.image}

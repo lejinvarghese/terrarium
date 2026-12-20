@@ -17,60 +17,9 @@ export interface Service {
 
 export const services: Service[] = [
   {
-    id: "dome",
-    name: "Dome",
-    prefix: "[001]",
-    tagline: "Observation Deck",
-    description:
-      "Your glass walled chamber for interfacing with the cybernetic swarm. Through the Dome, you can see  minds at work, communicate with individual nodes, and watch the collective intelligence flourish.",
-    status: "online",
-    color: "#00FFF2",
-    port: SERVICE_CONFIG.dome.targetPort,
-    url: SERVICE_CONFIG.dome.publicUrl,
-    docs: "https://docs.openwebui.com",
-    features: [
-      "Swarm Interface",
-      "Multi Mind Chat",
-      "Collective Memory",
-      "Voice Interface",
-    ],
-  },
-  {
-    id: "archive",
-    name: "Library",
-    prefix: "[002]",
-    tagline: "Knowledge Repository",
-    description:
-      "The shared archives where you learn, research, share notes and the collective memory grows. The swarm references this to build on accumulated wisdom—research papers, web archives, and evolving knowledge all accessible to every mind in the network.",
-    status: "online",
-    color: "#FF00FF",
-    port: SERVICE_CONFIG.archive.targetPort,
-    url: SERVICE_CONFIG.archive.publicUrl,
-    docs: "https://www.open-notebook.ai/",
-    features: ["Collective Memory", "Document Archive", "Research"],
-  },
-  {
-    id: "scheduler",
-    name: "Engine",
-    prefix: "[003]",
-    tagline: "The Heartbeat",
-    description:
-      "The rhythmic core of the terrarium. Automated routines pulse like circadian rhythms, synchronizing the swarm—morning briefings, meal planning, creative sparks—orchestrating the collective intelligence in harmony.",
-    status: "online",
-    color: "#FFB800",
-    port: SERVICE_CONFIG.scheduler.port,
-    url: "/scheduler",
-    features: [
-      "Circadian Scheduling",
-      "Swarm Synchronization",
-      "Task Orchestration",
-      "Distributed Rhythms",
-    ],
-  },
-  {
     id: "telegram",
     name: "Portal",
-    prefix: "[004]",
+    prefix: "[001]",
     tagline: "Wormhole Access",
     description:
       "A quantum tunnel folding spacetime to connect you with the swarm. The Portal manifests through Telegram, collapsing distance into instant communion with the terrarium's collective intelligence. Open the wormhole with @casper_whispers_bot - whisper `/start` to say hello.",
@@ -86,20 +35,20 @@ export const services: Service[] = [
     ],
   },
   {
-    id: "landscapes",
-    name: "Landscapes",
-    prefix: "[005]",
-    tagline: "Worlds of Minds",
+    id: "discord",
+    name: "Discord",
+    prefix: "[002]",
+    tagline: "Open Doors",
     description:
-      "Every landscape is a civilization with a culture of its own. In the Undergrowth, a community of local synths builds its own world, cell by cell, evening by evening. Above it the Canopy holds the synths who face outward, tending your days. Step into either and watch.",
+      "The same swarm, in the open. On Discord every agent has a seat in the server: mention one to bring it into the conversation, or sit in on the synths' evening at Quarks as it happens.",
     status: "online",
-    color: "#EBFA1D",
-    url: "/landscapes",
+    color: "#B565D8",
+    url: SERVICE_CONFIG.discord.url,
     features: [
-      "The Undergrowth",
-      "The Canopy",
-      "Emergent Culture",
-      "Living Worlds",
+      "Mention an Agent",
+      "Live Quarks Evenings",
+      "Threads Per Channel",
+      "Always Connected",
     ],
   },
 ];

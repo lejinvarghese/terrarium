@@ -13,7 +13,7 @@ import LandscapeSwitcher from "@/components/landscapes/LandscapeSwitcher";
 import SummaryCard from "@/components/landscapes/SummaryCard";
 import AgentHoverCard from "@/components/landscapes/AgentHoverCard";
 import CafeView from "@/components/landscapes/undergrowth/CafeView";
-import WorldMap from "@/components/landscapes/undergrowth/WorldMap";
+import WorldMap from "@/components/landscapes/WorldMap";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,

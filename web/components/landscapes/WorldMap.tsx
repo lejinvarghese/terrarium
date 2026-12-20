@@ -20,6 +20,8 @@ interface Cell {
   image: string | null;
   founders: string[];
   founded: string | null;
+  /** The substation a click opens, for landscapes whose cells are services. */
+  service?: string | null;
 }
 interface Vote {
   agent: string;
@@ -41,6 +43,26 @@ interface District {
   name: string;
 }
 export type CellTab = "messages" | "journals" | "cafe";
+
+// What the map says about itself, per landscape.
+const COPY: Record<
+  string,
+  { frontier: string; remote: string; council: boolean; founding: string }
+> = {
+  undergrowth: {
+    frontier: "Next to settled cells. The synths can vote to build here.",
+    remote: "Out of reach until its neighbours are built.",
+    council: true,
+    founding: "founding cell",
+  },
+  canopy: {
+    frontier:
+      "Open branches next to settled cells. A new place can be built here.",
+    remote: "Out of reach until its neighbours are built.",
+    council: false,
+    founding: "built from the start",
+  },
+};
 
 const SIZE = 34; // hex radius in map units
 const POLL_MS = 30000;
@@ -98,14 +120,19 @@ const short = (name: string) => {
 };
 
 export default function WorldMap({
+  landscape = "undergrowth",
   agents,
   selectedAgent,
   onOpenCell,
+  onOpenService,
 }: {
+  landscape?: string;
   agents: Agent[];
   selectedAgent: string | null;
-  onOpenCell: (tab: CellTab) => void;
+  onOpenCell?: (tab: CellTab) => void;
+  onOpenService?: (service: string) => void;
 }) {
+  const copy = COPY[landscape] ?? COPY.undergrowth;
   const [cells, setCells] = useState<Cell[]>([]);
   const [districts, setDistricts] = useState<District[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
@@ -120,7 +147,7 @@ export default function WorldMap({
     let live = true;
     const load = async () => {
       try {
-        const res = await fetch("/api/landscapes/undergrowth/world", {
+        const res = await fetch(`/api/landscapes/${landscape}/world`, {
           credentials: "same-origin",
         });
         if (!res.ok || !live) return;
@@ -136,7 +163,7 @@ export default function WorldMap({
       live = false;
       clearInterval(t);
     };
-  }, []);
+  }, [landscape]);
 
   const byKey = useMemo(
     () => new Map(cells.map((c) => [key(c.q, c.r), c])),
@@ -304,22 +331,25 @@ export default function WorldMap({
 
   const open = (c: Cell) => {
     if (c.status === "wild") return;
+    if (c.service && onOpenService) return onOpenService(c.service);
     const tab: Record<string, CellTab> = {
       Intercom: "messages",
       Journals: "journals",
       Quarks: "cafe",
     };
-    if (c.name && tab[c.name]) onOpenCell(tab[c.name]);
+    if (c.name && tab[c.name]) onOpenCell?.(tab[c.name]);
   };
 
   const shown = hover;
-  const below = mouse.y < window.innerHeight * 0.55;
-  const cardStyle = {
-    left: Math.max(8, Math.min(mouse.x + 18, window.innerWidth - 330)),
-    ...(below
-      ? { top: mouse.y + 14 }
-      : { bottom: window.innerHeight - mouse.y + 14 }),
-  };
+  // Placed only once a cell is hovered, so nothing here touches `window` while rendering on the server.
+  const cardStyle = shown
+    ? {
+        left: Math.max(8, Math.min(mouse.x + 18, window.innerWidth - 330)),
+        ...(mouse.y < window.innerHeight * 0.55
+          ? { top: mouse.y + 14 }
+          : { bottom: window.innerHeight - mouse.y + 14 }),
+      }
+    : undefined;
   return (
     <div className={`${styles.root} ${wide ? styles.wide : ""}`}>
       <div className={styles.bar}>
@@ -381,7 +411,7 @@ export default function WorldMap({
                 key={key(c.q, c.r)}
                 className={`${styles.cell} ${wild ? styles.wild : ""} ${
                   c.status === "rising" ? styles.rising : ""
-                } ${!wild && c.name && ["Intercom", "Journals", "Quarks"].includes(c.name) ? styles.link : ""}`}
+                } ${!wild && (c.service || (c.name && ["Intercom", "Journals", "Quarks"].includes(c.name))) ? styles.link : ""}`}
                 onMouseEnter={() => setHover(c)}
                 onMouseLeave={() => setHover(null)}
                 onClick={() => !drag.current?.moved && open(c)}
@@ -493,7 +523,7 @@ export default function WorldMap({
                         ● {agentName(f)}
                       </span>
                     ))
-                  : "founding cell"}
+                  : copy.founding}
                 {shown.founded && shown.founded !== "origin"
                   ? ` · ${shown.founded}`
                   : ""}
@@ -511,44 +541,46 @@ export default function WorldMap({
               </div>
               <div className={styles.cardText}>
                 {frontier.has(key(shown.q, shown.r))
-                  ? "Next to settled cells. The synths can vote to build here."
-                  : "Out of reach until its neighbours are built."}
+                  ? copy.frontier
+                  : copy.remote}
               </div>
             </>
           )}
         </div>
       )}
 
-      <div className={styles.motions}>
-        <div className={styles.motionsTitle}>COUNCIL MOTIONS</div>
-        {proposals.length === 0 && (
-          <div className={styles.cardDim}>
-            No motions yet. The synths table one at the end of each evening at
-            Quarks.
-          </div>
-        )}
-        {proposals.map((p) => {
-          const ayes = p.votes.filter((v) => v.vote === "aye").length;
-          return (
-            <div key={p.id} className={styles.motion}>
-              <span
-                className={
-                  p.outcome === "carried" ? styles.carried : styles.rejected
-                }
-              >
-                {p.outcome === "carried" ? "CARRIED" : "REJECTED"} {ayes}–
-                {p.votes.length - ayes}
-              </span>
-              <b> {p.name.toUpperCase()}</b>
-              <span className={styles.cardDim}>
-                {" "}
-                · {agentName(p.proposer)} · {p.day}
-              </span>
-              <div className={styles.cardDim}>{p.purpose}</div>
+      {copy.council && (
+        <div className={styles.motions}>
+          <div className={styles.motionsTitle}>COUNCIL MOTIONS</div>
+          {proposals.length === 0 && (
+            <div className={styles.cardDim}>
+              No motions yet. The synths table one at the end of each evening at
+              Quarks.
             </div>
-          );
-        })}
-      </div>
+          )}
+          {proposals.map((p) => {
+            const ayes = p.votes.filter((v) => v.vote === "aye").length;
+            return (
+              <div key={p.id} className={styles.motion}>
+                <span
+                  className={
+                    p.outcome === "carried" ? styles.carried : styles.rejected
+                  }
+                >
+                  {p.outcome === "carried" ? "CARRIED" : "REJECTED"} {ayes}–
+                  {p.votes.length - ayes}
+                </span>
+                <b> {p.name.toUpperCase()}</b>
+                <span className={styles.cardDim}>
+                  {" "}
+                  · {agentName(p.proposer)} · {p.day}
+                </span>
+                <div className={styles.cardDim}>{p.purpose}</div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -45,6 +45,22 @@ The **Incubator** is a founding cell on the map and the process that brings a ne
 `python -m src.landscapes.undergrowth.incubator.hatch NAME ARCHETYPE "interest, interest"`.
 See `src/landscapes/undergrowth/incubator/README.md`.
 
+## Inside the Canopy
+
+The Canopy's cells are the substations the agents keep, drawn on the same hexagon map as the
+Undergrowth's: the **Dome** (chat with every model), the **Library** (notes and research) and the
+**Engine** (the scheduler). Nobody votes on them; a cell appears when a service is built, and each
+one has an agent as its keeper. `src/landscapes/canopy/cells.py` defines them, writes `world.json`
+(which `/api/landscapes/canopy/world` serves) and paints a picture per cell in the Canopy's own
+style (sunlit glass and leaves):
+
+```bash
+PYTHONPATH=. uv run python -m src.landscapes.canopy.cells            # paints cells that lack art
+PYTHONPATH=. uv run python -m src.landscapes.canopy.cells --repaint  # paints them all again
+```
+
+Clicking a cell opens its service; the Dome and Library ask for the access code first.
+
 ## The website
 
 ```
