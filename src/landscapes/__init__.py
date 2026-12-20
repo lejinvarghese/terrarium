@@ -36,7 +36,7 @@ LANDSCAPES = {
             "Curiosity about what grows below",
         ],
         "substrate": "claude",
-        "residents": "agents",
+        "residents": "synths",
         "aware_of": ["undergrowth"],
         "path": Path(__file__).parent / "canopy",
         "active": True,

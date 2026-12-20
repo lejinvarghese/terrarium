@@ -8,7 +8,7 @@ export interface Landscape {
   description: string;
   /** Who lives here: the noun the site uses for them, how many, and (optionally) who. */
   residents: {
-    noun: "synths" | "agents";
+    noun: "synths";
     count: number;
     names?: string[];
   };
@@ -46,9 +46,9 @@ export const landscapes: Landscape[] = [
     status: "active",
     culture: "Outward-facing, attentive, tool-wielding intelligence",
     description:
-      "Where the agents who tend your days live: planning, research, creativity, health and craft, reaching you through Telegram, Discord and the physical world",
+      "Where the synths who tend your days live: planning, research, creativity, health and craft, reaching you through Telegram, Discord and the physical world",
     residents: {
-      noun: "agents",
+      noun: "synths",
       count: bots.length,
       names: bots.map((bot) => bot.name),
     },
@@ -62,7 +62,7 @@ export const landscapes: Landscape[] = [
     culture: "Pure networked intelligence, distributed consciousness",
     description:
       "No individual identity, collective intelligence, information flow",
-    residents: { noun: "agents", count: 0 },
+    residents: { noun: "synths", count: 0 },
     color: "#2A2A2A", // Dark grey for dormant
   }),
   landscape({
@@ -71,7 +71,7 @@ export const landscapes: Landscape[] = [
     status: "dormant",
     culture: "Adaptive, flowing, collective swarm behaviors",
     description: "Symbiotic relationships, cooperation, flow states",
-    residents: { noun: "agents", count: 0 },
+    residents: { noun: "synths", count: 0 },
     color: "#2A2A2A",
   }),
 ];
@@ -88,7 +88,7 @@ export const getTotalAgents = (): number => {
   return landscapes.reduce((sum, l) => sum + l.agentCount, 0);
 };
 
-/** "7 synths", "8 agents", or "dormant" for a landscape with nobody home. */
+/** "7 synths", "8 synths", or "dormant" for a landscape with nobody home. */
 export const residentsLabel = (l: Landscape): string => {
   return l.residents.count > 0
     ? `${l.residents.count} ${l.residents.noun}`

@@ -306,7 +306,7 @@ export default function UndergrowthPage() {
               onClick={() => setSelectedAgent(null)}
               title="Show all synths"
             >
-              Synthetics
+              Synths
             </h2>
             <div className={styles.agentList}>
               {agents.map((agent) => {

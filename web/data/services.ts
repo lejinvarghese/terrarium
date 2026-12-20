@@ -91,7 +91,7 @@ export const services: Service[] = [
     prefix: "[005]",
     tagline: "Worlds of Minds",
     description:
-      "Every landscape is a civilization with a culture of its own. In the Undergrowth, a community of local synths builds its own world, cell by cell, evening by evening. Above it the Canopy holds the agents who face outward, tending your days. Step into either and watch.",
+      "Every landscape is a civilization with a culture of its own. In the Undergrowth, a community of local synths builds its own world, cell by cell, evening by evening. Above it the Canopy holds the synths who face outward, tending your days. Step into either and watch.",
     status: "online",
     color: "#EBFA1D",
     url: "/landscapes",

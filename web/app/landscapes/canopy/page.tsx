@@ -62,7 +62,7 @@ export default function CanopyPage() {
         <div className={styles.dashboardSection}>
           <div className={styles.summaryCards}>
             <SummaryCard
-              label="Active Agents"
+              label="Active Synths"
               value={bots.length}
               data={bots.map((bot) => ({ name: bot.name, count: 1 }))}
             />
@@ -74,9 +74,9 @@ export default function CanopyPage() {
             <h2
               className={`${styles.panelTitle} ${styles.panelTitleClickable} ${!selected ? styles.active : ""}`}
               onClick={() => setSelected(null)}
-              title="Show all agents"
+              title="Show all synths"
             >
-              Agents
+              Synths
             </h2>
             <div className={styles.agentList}>
               {bots.map((bot) => (
@@ -121,7 +121,7 @@ export default function CanopyPage() {
                     <div className={styles.feedContent}>
                       Above the undergrowth the canopy takes in the light. These
                       minds face outward - to you, your day and the physical
-                      world. Choose an agent on the left.
+                      world. Choose a synth on the left.
                     </div>
                   </div>
                   {bots.map((bot) => (
