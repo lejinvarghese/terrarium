@@ -4,55 +4,6 @@
   position: relative;
 }
 
-/* Header */
-.header {
-  max-width: 1200px;
-  margin: 0 auto 6rem;
-  text-align: center;
-}
-
-.backLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 2rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid rgba(235, 250, 29, 0.3);
-  background: rgba(235, 250, 29, 0.05);
-  transition: all 0.3s ease;
-}
-
-.backLink:hover {
-  border-color: #ebfa1d;
-  background: rgba(235, 250, 29, 0.1);
-  transform: translateX(-4px);
-}
-
-.title {
-  font-size: clamp(3rem, 8vw, 6rem);
-  font-weight: 900;
-  margin-bottom: 1rem;
-  text-transform: lowercase;
-  letter-spacing: -0.02em;
-}
-
-.titlePrefix {
-  color: #ebfa1d;
-  font-family: var(--font-mono);
-}
-
-.tagline {
-  font-size: clamp(1rem, 2vw, 1.25rem);
-  color: rgba(255, 255, 255, 0.7);
-  max-width: 600px;
-  margin: 0 auto;
-  line-height: 1.6;
-}
-
 /* Horizontal Profile Cards Section */
 .profilesHeader {
   max-width: 100%;
@@ -556,10 +507,6 @@
 @media (max-width: 768px) {
   .main {
     padding: 2rem 1rem;
-  }
-
-  .header {
-    margin-bottom: 4rem;
   }
 
   .profilesHeader {

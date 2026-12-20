@@ -11,7 +11,7 @@ interface ServiceCardProps {
 }
 
 // Services that require secure access
-const SECURE_SERVICES = ["dome", "archive", "incubator"];
+const SECURE_SERVICES = ["dome", "archive"];
 
 // Single access title for all secured services
 const ACCESS_TITLE = "ACCESS";

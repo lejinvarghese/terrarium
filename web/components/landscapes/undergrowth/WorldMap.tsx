@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { NODE_COLORS } from "./NetworkGraph";
+import { NODE_COLORS } from "@/components/visualizations/NetworkGraph";
 import styles from "./WorldMap.module.css";
 
 interface Agent {
@@ -120,7 +120,7 @@ export default function WorldMap({
     let live = true;
     const load = async () => {
       try {
-        const res = await fetch("/api/incubator/world", {
+        const res = await fetch("/api/landscapes/undergrowth/world", {
           credentials: "same-origin",
         });
         if (!res.ok || !live) return;

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/utils/auth";
-import { join } from "path";
+import { landscapeDbPath } from "@/utils/landscapes";
 import Database from "better-sqlite3";
 
 export const dynamic = "force-dynamic";
@@ -14,16 +14,21 @@ const parseList = (raw: string | null): unknown[] => {
 };
 
 /** The landscape map: every cell slot, the districts, and the council's recent motions. */
-export async function GET(request: NextRequest) {
+export async function GET(
+  request: NextRequest,
+  { params }: { params: { id: string } },
+) {
   if (!isAuthenticated(request)) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+  const dbPath = landscapeDbPath(params.id);
+  if (!dbPath) {
+    return NextResponse.json({ error: "Unknown landscape" }, { status: 404 });
   }
 
   let db: Database.Database | null = null;
   try {
-    db = new Database(join(process.cwd(), "..", "data", "incubator_lean.db"), {
-      readonly: true,
-    });
+    db = new Database(dbPath, { readonly: true });
 
     const cells = (
       db

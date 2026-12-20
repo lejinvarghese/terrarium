@@ -1,126 +1,76 @@
 "use client";
 
 /**
- * LandscapeHexGrid - Hexagonal visualization of Terrarium landscapes
+ * LandscapeHexGrid - Hexagonal map of every landscape in data/landscapes.ts
  *
- * MODULAR DESIGN - Easy to remove or customize:
- * 1. To remove: Comment out the import and section in app/page.tsx
- * 2. To customize layout: Adjust hexSize, gap, or layout array below
- * 3. To add more landscapes: Update data/landscapes.ts
- * 4. To change colors: Update landscape colors in data/landscapes.ts
+ * Landscapes are laid out as a honeycomb, two to a row, in the order of the
+ * data file. Active landscapes link to /landscapes/<id>; dormant ones are dimmed
+ * and inert. Add a landscape to the data file and it appears here.
  *
- * Data source: /web/data/landscapes.ts
- * Components: Hexagon.tsx (individual hexagon), this file (grid layout)
+ * Components: Hexagon.tsx (one hexagon), this file (layout and legend)
  */
 
 import { useMemo } from "react";
 import Hexagon from "./Hexagon";
-import { landscapes } from "@/data/landscapes";
+import { landscapes, residentsLabel } from "@/data/landscapes";
 import styles from "./LandscapeHexGrid.module.css";
 
-interface HexPosition {
-  row: number;
-  col: number;
-}
+const HEX_SIZE = 64; // Radius of each hexagon
+const GAP = 8; // Space between neighbouring hexagons
+const PER_ROW = 2;
+const PADDING = 24;
 
 export default function LandscapeHexGrid() {
-  const hexSize = 60; // Radius of each hexagon
-  const gap = 8; // Gap between hexagons
+  // Pointy-top hexagons: neighbours sit one hexagon width plus the gap apart,
+  // rows are staggered by half of that, and every neighbour is equally close.
+  const { positions, viewBox } = useMemo(() => {
+    const pitch = Math.sqrt(3) * HEX_SIZE + GAP;
+    const rowHeight = (pitch * Math.sqrt(3)) / 2;
+    const half = (Math.sqrt(3) * HEX_SIZE) / 2;
 
-  // Calculate hexagon centers in a honeycomb pattern
-  const hexPositions = useMemo(() => {
-    // Manual layout for 3 landscapes in a compact cluster
-    // Row 0: 1 hexagon (centered)
-    // Row 1: 2 hexagons
-    const layout: HexPosition[] = [
-      { row: 0, col: 0 }, // Undergrowth
-      { row: 1, col: 0 }, // Mycelium
-      { row: 1, col: 1 }, // Reef
-    ];
-
-    const hexWidth = hexSize * 2;
-    const hexHeight = Math.sqrt(3) * hexSize;
-    const horizontalSpacing = hexWidth * 0.75 + gap;
-    const verticalSpacing = hexHeight + gap;
-
-    return layout.map((pos) => {
-      // Offset odd rows
-      const xOffset = pos.row % 2 === 1 ? horizontalSpacing / 2 : 0;
-
+    const positions = landscapes.map((_, i) => {
+      const row = Math.floor(i / PER_ROW);
+      const col = i % PER_ROW;
       return {
-        cx: pos.col * horizontalSpacing + hexSize + xOffset,
-        cy: pos.row * verticalSpacing + hexSize,
+        cx: PADDING + half + col * pitch + (row % 2 === 1 ? pitch / 2 : 0),
+        cy: PADDING + HEX_SIZE + row * rowHeight,
       };
     });
-  }, [hexSize, gap]);
 
-  // Calculate SVG viewBox to fit all hexagons
-  const viewBox = useMemo(() => {
-    const padding = 20;
-    const maxX = Math.max(...hexPositions.map((p) => p.cx)) + hexSize + padding;
-    const maxY = Math.max(...hexPositions.map((p) => p.cy)) + hexSize + padding;
-    return `0 0 ${maxX} ${maxY}`;
-  }, [hexPositions, hexSize]);
+    const right = Math.max(...positions.map((p) => p.cx)) + half + PADDING;
+    const bottom = Math.max(...positions.map((p) => p.cy)) + HEX_SIZE + PADDING;
+    return { positions, viewBox: `0 0 ${right} ${bottom}` };
+  }, []);
 
   return (
     <div className={styles.container}>
-      <div className={styles.header}>
-        <h2 className={styles.title}>
-          <span className={styles.titlePrefix}>{"//"}</span>
-          landscapes
-        </h2>
-        <p className={styles.subtitle}>
-          Distinct ecosystems where synthetic minds emerge, evolve, and interact
-        </p>
-      </div>
-
       <svg
         className={styles.svg}
         viewBox={viewBox}
         preserveAspectRatio="xMidYMid meet"
+        role="group"
+        aria-label="landscapes"
       >
-        {/* Grid background pattern (optional) */}
-        <defs>
-          <pattern
-            id="gridPattern"
-            width="20"
-            height="20"
-            patternUnits="userSpaceOnUse"
-          >
-            <circle cx="10" cy="10" r="0.5" fill="#EBFA1D" opacity="0.1" />
-          </pattern>
-        </defs>
-
-        {/* Render hexagons */}
-        {landscapes.slice(0, 4).map((landscape, i) => (
+        {landscapes.map((landscape, i) => (
           <Hexagon
             key={landscape.id}
-            size={hexSize}
+            size={HEX_SIZE}
             color={landscape.color}
             agentCount={landscape.agentCount}
+            caption={residentsLabel(landscape)}
             status={landscape.status}
             name={landscape.name}
             culture={landscape.culture}
-            cx={hexPositions[i].cx}
-            cy={hexPositions[i].cy}
+            cx={positions[i].cx}
+            cy={positions[i].cy}
+            href={
+              landscape.status === "active"
+                ? `/landscapes/${landscape.id}`
+                : undefined
+            }
           />
         ))}
       </svg>
-
-      <div className={styles.legend}>
-        <div className={styles.legendItem}>
-          <div className={styles.legendDot} style={{ background: "#EBFA1D" }} />
-          <span>Active</span>
-        </div>
-        <div className={styles.legendItem}>
-          <div className={styles.legendDot} style={{ background: "#4A4A4A" }} />
-          <span>Dead</span>
-        </div>
-        <div className={styles.legendItem}>
-          <div className={styles.legendDot} style={{ background: "#2A2A2A" }} />
-          <span>Dormant</span>
-        </div>
-      </div>
     </div>
   );
 }

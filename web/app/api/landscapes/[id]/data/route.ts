@@ -1,21 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/utils/auth";
-import { join } from "path";
+import { landscapeDbPath } from "@/utils/landscapes";
 import Database from "better-sqlite3";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
-  console.log("[incubator/data] Request received");
+export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+  const tag = `[landscapes/${params.id}/data]`;
+  console.log(`${tag} Request received`);
   if (!isAuthenticated(request)) {
-    console.log("[incubator/data] Not authenticated");
+    console.log(`${tag} Not authenticated`);
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+  const dbPath = landscapeDbPath(params.id);
+  if (!dbPath) {
+    return NextResponse.json({ error: "Unknown landscape" }, { status: 404 });
+  }
   try {
-    console.log("[incubator/data] Connecting to DB...");
-    const dbPath = join(process.cwd(), "..", "data", "incubator_lean.db");
+    console.log(`${tag} Connecting to DB...`);
     const db = new Database(dbPath, { readonly: true });
-    console.log("[incubator/data] Connected to DB", dbPath);
+    console.log(`${tag} Connected to DB`, dbPath);
 
     // Agents
     const agents = db
@@ -27,7 +31,7 @@ export async function GET(request: NextRequest) {
     `
       )
       .all();
-    console.log("[incubator/data] Agents loaded:", agents.length);
+    console.log(`${tag} Agents loaded:`, agents.length);
 
     // Messages
     const messages = db
@@ -109,7 +113,7 @@ export async function GET(request: NextRequest) {
     }
 
     db.close();
-    console.log("[incubator/data] Returning success");
+    console.log(`${tag} Returning success`);
 
     return NextResponse.json({
       agents,
@@ -121,7 +125,7 @@ export async function GET(request: NextRequest) {
       cafeInteractions,
     });
   } catch (error) {
-    console.error("Error loading incubator data:", error);
+    console.error("Error loading landscape data:", error);
     return NextResponse.json({ error: "Failed to load data" }, { status: 500 });
   }
 }

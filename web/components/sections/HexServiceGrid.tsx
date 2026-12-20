@@ -19,7 +19,7 @@ const serviceIcons: { [key: string]: string } = {
   // Add other service icons here
   engine: "⚙️",
   library: "📖",
-  incubator: "🧪",
+  landscapes: "🌿",
 };
 
 export default function HexServiceGrid({}: HexServiceGridProps) {

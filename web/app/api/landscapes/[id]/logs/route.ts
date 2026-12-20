@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/utils/auth";
-import { join } from "path";
+import { landscapeObservationsPath } from "@/utils/landscapes";
 import Database from "better-sqlite3";
 
 // Mark route as dynamic
@@ -18,25 +18,21 @@ interface ObservationRow {
   model_checkpoint: string;
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(
+  request: NextRequest,
+  { params }: { params: { id: string } },
+) {
   if (!isAuthenticated(request)) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+  const dbPath = landscapeObservationsPath(params.id);
+  if (!dbPath) {
+    return NextResponse.json({ error: "Unknown landscape" }, { status: 404 });
   }
   try {
     const { searchParams } = new URL(request.url);
     const limit = parseInt(searchParams.get("limit") || "50");
     const agentId = searchParams.get("agent_id");
-
-    // Path to the incubator observations database
-    const dbPath = join(
-      process.cwd(),
-      "..",
-      "src",
-      "landscapes",
-      "undergrowth",
-      "incubator",
-      "observations.db",
-    );
 
     const db = new Database(dbPath, { readonly: true });
 
@@ -55,18 +51,18 @@ export async function GET(request: NextRequest) {
       FROM observations
     `;
 
-    const params: any[] = [];
+    const bindings: any[] = [];
 
     if (agentId) {
       query += " WHERE agent_id = ?";
-      params.push(agentId);
+      bindings.push(agentId);
     }
 
     query += " ORDER BY timestamp DESC LIMIT ?";
-    params.push(limit);
+    bindings.push(limit);
 
     const stmt = db.prepare(query);
-    const observations = stmt.all(...params) as ObservationRow[];
+    const observations = stmt.all(...bindings) as ObservationRow[];
 
     // Also get agent list
     const agentsQuery = `
@@ -90,7 +86,11 @@ export async function GET(request: NextRequest) {
     const dailyAveragesStmt = db.prepare(dailyAveragesQuery);
     const dailyAverages = (
       agentId ? dailyAveragesStmt.all(agentId) : dailyAveragesStmt.all()
-    ) as { date: string; avgReward: number; count: number }[];
+    ) as {
+      date: string;
+      avgReward: number;
+      count: number;
+    }[];
 
     db.close();
 
@@ -114,7 +114,7 @@ export async function GET(request: NextRequest) {
       })),
     });
   } catch (error) {
-    console.error("Error loading incubator logs:", error);
+    console.error("Error loading landscape logs:", error);
     return NextResponse.json(
       {
         error: "Failed to load logs",

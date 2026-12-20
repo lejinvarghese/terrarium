@@ -1,11 +1,21 @@
 .hexagonGroup {
-  cursor: pointer;
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-box: fill-box;
+  transform-origin: center;
   pointer-events: all; /* Ensure all hexagons are hoverable */
 }
 
-.hexagonGroup:hover {
+.interactive {
+  cursor: pointer;
+}
+
+.interactive:hover {
   transform: scale(1.05);
+}
+
+/* A landscape that cannot be entered yet */
+.inert {
+  cursor: default;
 }
 
 .hexagon {
@@ -28,18 +38,19 @@
 
 .hexagon.dormant {
   stroke-width: 0.5;
-  stroke: #3a3a3a;
   opacity: 0.5;
 }
 
 .hexagonGlow {
   stroke-width: 2;
   opacity: 0.3;
+  pointer-events: none;
   animation: pulse 2s ease-in-out infinite;
 }
 
 .dot {
   transition: all 0.3s ease;
+  pointer-events: none;
 }
 
 .dot.active {
@@ -58,7 +69,7 @@
 }
 
 .label {
-  font-family: "Space Mono", "Courier New", monospace;
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
   font-size: 8px;
   font-weight: 600;
   text-anchor: middle;
@@ -68,7 +79,7 @@
 }
 
 .count {
-  font-family: "Space Mono", "Courier New", monospace;
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
   font-size: 6px;
   text-anchor: middle;
   pointer-events: none;
@@ -99,14 +110,10 @@
 }
 
 /* Hover effects */
-.hexagonGroup:hover .hexagon {
+.interactive:hover .hexagon {
   stroke-width: 1;
 }
 
-.hexagonGroup:hover .label {
-  font-size: 9px;
-}
-
-.hexagonGroup:hover .dot.active {
+.interactive:hover .dot.active {
   animation-duration: 2s;
 }

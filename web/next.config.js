@@ -8,6 +8,22 @@ const nextConfig = {
     optimizePackageImports: ["@arwes/react"],
     serverComponentsExternalPackages: ["better-sqlite3"],
   },
+  // Retired URLs keep working: /incubator is the synths' dashboard at
+  // /landscapes/undergrowth, and /undergrowth is replaced by the landscapes index
+  async redirects() {
+    return [
+      {
+        source: "/incubator",
+        destination: "/landscapes/undergrowth",
+        permanent: false,
+      },
+      {
+        source: "/undergrowth",
+        destination: "/landscapes",
+        permanent: false,
+      },
+    ];
+  },
   // Allow Cloudflare tunnel domain in development
   async headers() {
     return [

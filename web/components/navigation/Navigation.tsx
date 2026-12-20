@@ -13,9 +13,9 @@ export default function Navigation() {
         </Link>
 
         <div className={styles.links}>
-          <Link href="/undergrowth" className={styles.link}>
+          <Link href="/landscapes" className={styles.link}>
             <span className={styles.linkPrefix}>01</span>
-            undergrowth
+            landscapes
           </Link>
           <a
             href="https://fern.mutatedterrarium.com"

@@ -38,7 +38,7 @@ export default function Home() {
             ecosystem. Step through the glass—where technology and life merge as
             one.
           </p>
-          <Link href="/undergrowth" className={`${styles.cta} cursor-hover`}>
+          <Link href="/landscapes" className={`${styles.cta} cursor-hover`}>
             Explore
           </Link>
         </div>

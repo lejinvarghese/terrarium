@@ -1,17 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { bots } from "@/data/bots";
-import styles from "./ecosystem.module.css";
+import LandscapeHeader from "@/components/landscapes/LandscapeHeader";
+import styles from "./canopy.module.css";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
 });
 
-export default function EcosystemPage() {
+export default function CanopyPage() {
   const [selectedBot, setSelectedBot] = useState<string | null>(null);
 
   const openBotModal = (botId: string) => {
@@ -33,22 +33,12 @@ export default function EcosystemPage() {
         trailRadius={3}
       />
 
-      {/* Header */}
-      <header className={styles.header}>
-        <Link href="/" className={`${styles.backLink} cursor-hover`}>
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path d="M12 4L6 10L12 16" stroke="currentColor" strokeWidth="2" />
-          </svg>
-          Back
-        </Link>
-        <h1 className={styles.title}>
-          <span className={styles.titlePrefix}>{"//"}</span>undergrowth
-        </h1>
-        <p className={styles.tagline}>
-          These cybernetic minds form a distributed intelligence, each tending
-          to our terrarium with a purpose and emergent behavior.
-        </p>
-      </header>
+      <LandscapeHeader
+        title="canopy"
+        tagline="Above the undergrowth the canopy takes in the light. These minds face outward - to you, your day and the physical world."
+        backHref="/landscapes"
+        backLabel="landscapes"
+      />
 
       {/* Horizontal Profile Cards */}
       <section className={styles.profilesHeader}>

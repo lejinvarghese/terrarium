@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { landscapes } from "@/data/landscapes";
+import { landscapes, residentsLabel } from "@/data/landscapes";
 import styles from "./MultiplexNetwork.module.css";
 
 export default function MultiplexNetwork() {
@@ -200,9 +200,7 @@ export default function MultiplexNetwork() {
                     fill={landscape.color}
                     opacity={0.6}
                   >
-                    {landscape.agentCount > 0
-                      ? `${landscape.agentCount} agents`
-                      : "dormant"}
+                    {residentsLabel(landscape)}
                   </text>
                   {dots.map((dot, j) => (
                     <circle

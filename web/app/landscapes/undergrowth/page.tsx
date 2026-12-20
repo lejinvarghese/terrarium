@@ -5,12 +5,13 @@ import dynamic from "next/dynamic";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
-import styles from "./incubator.module.css";
+import styles from "./undergrowth.module.css";
 import Navigation from "@/components/navigation/Navigation";
 import SecureAccessModal from "@/components/ui/SecureAccessModal";
 import NetworkGraph from "@/components/visualizations/NetworkGraph";
-import CafeView from "@/components/visualizations/CafeView";
-import WorldMap from "@/components/visualizations/WorldMap";
+import LandscapeHeader from "@/components/landscapes/LandscapeHeader";
+import CafeView from "@/components/landscapes/undergrowth/CafeView";
+import WorldMap from "@/components/landscapes/undergrowth/WorldMap";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
@@ -41,7 +42,7 @@ type ToolStat = {
   count: number;
 };
 
-// Static mapping for the new incubator generation based on agents.py
+// Static profiles for the synths, mirroring agents.py
 const AGENT_PROFILES: Record<
   string,
   { image: string; archetype: string; interests: string[] }
@@ -165,7 +166,7 @@ function Markdown({ children }: { children: string }) {
   );
 }
 
-export default function IncubatorPage() {
+export default function UndergrowthPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showAccessModal, setShowAccessModal] = useState(true);
 
@@ -206,7 +207,7 @@ export default function IncubatorPage() {
   const fetchData = useCallback(async () => {
     if (!isAuthenticated) return;
     try {
-      const res = await fetch("/api/incubator/data");
+      const res = await fetch("/api/landscapes/undergrowth/data");
       const data = await res.json();
       setAgents(data.agents || []);
       setMessages(data.messages || []);
@@ -290,7 +291,7 @@ export default function IncubatorPage() {
         <SecureAccessModal
           isOpen={showAccessModal}
           onClose={() => setShowAccessModal(false)}
-          targetUrl="/incubator"
+          targetUrl="/landscapes/undergrowth"
           onAuthenticated={() => setIsAuthenticated(true)}
         />
       </>
@@ -308,12 +309,12 @@ export default function IncubatorPage() {
           trailRadius={3}
         />
 
-        <header className={styles.header}>
-          <h1 className={styles.title}>
-            <span className={styles.titlePrefix}>{"//"}</span>
-            <b>incubator</b>
-          </h1>
-        </header>
+        <LandscapeHeader
+          variant="bar"
+          title="undergrowth"
+          backHref="/landscapes"
+          backLabel="landscapes"
+        />
 
         {/* Top Section: Dashboard Cards & Network Graph */}
         <div className={styles.dashboardSection}>

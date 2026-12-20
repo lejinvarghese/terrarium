@@ -1,0 +1,106 @@
+.header {
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+  position: relative;
+  z-index: 10;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.5rem 1rem;
+  border: 1px solid rgba(235, 250, 29, 0.3);
+  background: rgba(235, 250, 29, 0.05);
+  transition: all 0.3s ease;
+}
+
+.backLink:hover {
+  border-color: #ebfa1d;
+  background: rgba(235, 250, 29, 0.1);
+  transform: translateX(-4px);
+}
+
+.title {
+  text-transform: lowercase;
+}
+
+.tagline {
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.6;
+}
+
+/* hero: opens a page, centred */
+.hero {
+  max-width: 1200px;
+  margin: 0 auto 6rem;
+  text-align: center;
+}
+
+.hero .backLink {
+  margin-bottom: 2rem;
+}
+
+.hero .title {
+  font-size: clamp(3rem, 8vw, 6rem);
+  font-weight: 900;
+  margin-bottom: 1rem;
+  letter-spacing: -0.02em;
+}
+
+.hero .titlePrefix {
+  color: #ebfa1d;
+  font-family: var(--font-mono);
+}
+
+.hero .tagline {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+/* bar: compact strip above a dashboard, left-aligned */
+.bar {
+  border-bottom: 1px solid rgba(235, 250, 29, 0.2);
+  padding-bottom: 1rem;
+  margin-bottom: 2rem;
+  font-family: var(--font-mono);
+}
+
+.bar .backLink {
+  margin-bottom: 1.25rem;
+  font-size: 0.75rem;
+  padding: 0.35rem 0.75rem;
+}
+
+.bar .title {
+  font-size: 2rem;
+  color: #ebfa1d;
+  text-shadow: 0 0 10px rgba(235, 250, 29, 0.3);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.bar .titlePrefix {
+  color: #888;
+}
+
+.bar .titleText {
+  font-weight: 700;
+}
+
+.bar .tagline {
+  font-size: 0.875rem;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 768px) {
+  .hero {
+    margin-bottom: 4rem;
+  }
+}

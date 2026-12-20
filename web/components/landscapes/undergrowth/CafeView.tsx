@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 import CafeScene, { ScenePerson } from "./CafeScene";
-import { NODE_COLORS } from "./NetworkGraph";
+import { NODE_COLORS } from "@/components/visualizations/NetworkGraph";
 import styles from "./CafeView.module.css";
 
 interface Agent {
@@ -83,7 +83,9 @@ export default function CafeView({
 
   // load an evening in full (used on first load and when switching evenings)
   const loadSession = useCallback(async (id: number | null) => {
-    const res = await fetch(`/api/incubator/cafe${id ? `?session=${id}` : ""}`);
+    const res = await fetch(
+      `/api/landscapes/undergrowth/cafe${id ? `?session=${id}` : ""}`,
+    );
     const data = await res.json();
     setSessions(data.sessions || []);
     setSession(data.session || null);
@@ -109,7 +111,7 @@ export default function CafeView({
       const after = posts.length ? posts[posts.length - 1].seq : 0;
       try {
         const res = await fetch(
-          `/api/incubator/cafe?session=${session.id}&after=${after}`,
+          `/api/landscapes/undergrowth/cafe?session=${session.id}&after=${after}`,
         );
         const data = await res.json();
         if (data.posts?.length) setPosts((prev) => [...prev, ...data.posts]);
