@@ -137,9 +137,7 @@
       "blurb": "a great glass dome open to the sky, its curved panes holding a ring of quiet conversation lamps",
       "image": "/assets/cells/canopy-dome.jpg",
       "service": "dome",
-      "founders": [
-        "casper"
-      ],
+      "founders": ["casper"],
       "founded": "origin"
     },
     {
@@ -153,9 +151,7 @@
       "blurb": "a bright engine room of slowly turning brass-and-glass gears and a great clock, light spilling through its leaf-shaped vents",
       "image": "/assets/cells/canopy-engine.jpg",
       "service": "scheduler",
-      "founders": [
-        "cassia"
-      ],
+      "founders": ["cassia"],
       "founded": "origin"
     },
     {
@@ -211,9 +207,7 @@
       "blurb": "a tall open library hung in the branches, curved shelves of glowing books reached by hanging bridges",
       "image": "/assets/cells/canopy-library.jpg",
       "service": "archive",
-      "founders": [
-        "sage"
-      ],
+      "founders": ["sage"],
       "founded": "origin"
     },
     {
