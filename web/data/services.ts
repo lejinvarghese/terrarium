@@ -18,7 +18,7 @@ export interface Service {
 export const services: Service[] = [
   {
     id: "telegram",
-    name: "Portal",
+    name: "Telegram",
     prefix: "[001]",
     tagline: "Wormhole Access",
     description:
