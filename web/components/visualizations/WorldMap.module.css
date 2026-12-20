@@ -7,9 +7,9 @@
 .wide {
   position: fixed;
   inset: 0;
-  z-index: 50;
-  background: rgba(8, 10, 12, 0.97);
-  padding: 1.2rem 2rem;
+  z-index: 2000;
+  background: #080a0c;
+  padding: 5rem 2rem 1.2rem;
   overflow-y: auto;
 }
 .bar {
@@ -156,7 +156,7 @@
   border: 1px solid #ebfa1d;
   border-radius: 8px;
   padding: 1.1rem;
-  z-index: 1000;
+  z-index: 3000;
   box-shadow:
     0 10px 25px rgba(0, 0, 0, 0.8),
     0 0 15px rgba(235, 250, 29, 0.2);

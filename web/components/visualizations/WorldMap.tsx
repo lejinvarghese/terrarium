@@ -216,6 +216,19 @@ export default function WorldMap({
     return () => el.removeEventListener("wheel", onWheel);
   }, [cells.length]);
 
+  // Esc leaves fullscreen; the page behind does not scroll while it is open.
+  useEffect(() => {
+    if (!wide) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setWide(false);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [wide]);
+
   const nudge = (factor: number) =>
     setZoom((z) => {
       const k = Math.min(10, Math.max(1, z.k * factor));
@@ -329,7 +342,7 @@ export default function WorldMap({
           </button>
         </span>
         <button className={styles.btn} onClick={() => setWide(!wide)}>
-          {wide ? "CLOSE" : "EXPAND"}
+          {wide ? "CLOSE (ESC)" : "EXPAND"}
         </button>
       </div>
 
