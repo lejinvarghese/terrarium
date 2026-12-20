@@ -40,12 +40,12 @@ interface Props {
  * or chamfered corners only, light from above.
  */
 const STOOLS = Array.from({ length: 8 }, (_, i) => ({
-  x: 12 + i * 6.25,
+  x: 48 + i * 6,
   y: 18,
 }));
 const SLOTS = [
-  { x: 38, y: 42 },
-  { x: 66, y: 46 },
+  { x: 42, y: 42 },
+  { x: 70, y: 44 },
 ];
 const SLOT_COLORS = ["#00FFF2", "#B565D8"];
 const DOOR = { x: 50, y: 66 };
@@ -174,19 +174,27 @@ export default function CafeScene({
           {/* ceiling light beams */}
           <Beam
             id="beamBar"
-            x={34}
+            x={70}
             top={0}
             bottom={24}
             spread={22}
             color="#00FFF2"
           />
           <Beam
+            id="beamArch"
+            x={24}
+            top={14}
+            bottom={46}
+            spread={17}
+            color="#00FFF2"
+          />
+          <Beam
             id="beamPool"
-            x={80}
-            top={0}
-            bottom={26}
-            spread={15}
-            color="#06D6A0"
+            x={18}
+            top={18}
+            bottom={40}
+            spread={13}
+            color="#FF8A3D"
           />
           {SLOTS.map((s, i) => (
             <g key={i} opacity={busySlots[i] ? 1 : 0} className={styles.fade}>
@@ -223,28 +231,61 @@ export default function CafeScene({
             {hud}
           </text>
 
+          {/* arch window onto the garden, as in the picture: teal glow, a tree in silhouette */}
+          <g>
+            <path
+              d="M10,16 V8 A14,6.5 0 0 1 38,8 V16 Z"
+              className={styles.archGlass}
+            />
+            <path
+              d="M10,16 V8 A14,6.5 0 0 1 38,8 V16"
+              className={styles.archFrame}
+              filter="url(#glow)"
+            />
+            <path
+              d="M24,16 V9 M24,12 L19.5,8.6 M24,10.6 L28.5,7 M21.4,9.9 L18,9 M26.8,8.8 L30,8.2 M24,9 L24,5.6"
+              className={styles.tree}
+            />
+          </g>
+          {/* wall sconces either side of the arch */}
+          {[7, 41].map((x) => (
+            <g key={x}>
+              <circle cx={x} cy="11" r="2.2" className={styles.sconceHalo} />
+              <rect
+                x={x - 0.5}
+                y="10"
+                width="1"
+                height="2"
+                className={styles.sconce}
+              />
+            </g>
+          ))}
+
           {/* bar: back shelf, counter, neon, stools */}
-          <line x1="8" y1="8" x2="60" y2="8" className={styles.hair} />
-          {Array.from({ length: 18 }, (_, i) => (
+          <line x1="46" y1="8" x2="94" y2="8" className={styles.hair} />
+          {Array.from({ length: 16 }, (_, i) => (
             <line
               key={i}
-              x1={9 + i * 3}
+              x1={47 + i * 3}
               y1="6.2"
-              x2={9 + i * 3}
+              x2={47 + i * 3}
               y2="8"
               className={styles.hairCyan}
             />
           ))}
-          <polygon points={chamfer(8, 10, 52, 4, 1)} className={styles.solid} />
+          <polygon
+            points={chamfer(46, 10, 48, 4, 1)}
+            className={styles.solid}
+          />
           <line
-            x1="9"
+            x1="47"
             y1="14.8"
-            x2="59"
+            x2="93"
             y2="14.8"
             className={styles.neon}
             filter="url(#glow)"
           />
-          <text x="34" y="12.6" className={styles.tag}>
+          <text x="70" y="12.6" className={styles.tag}>
             BAR
           </text>
           {STOOLS.map((s, i) => (
@@ -258,12 +299,27 @@ export default function CafeScene({
             />
           ))}
           <polygon
-            points="34,6.4 35.2,8 34,9.6 32.8,8"
+            points="70,6.4 71.2,8 70,9.6 68.8,8"
             className={styles.host}
           />
 
+          {/* pendant lamps over the pool table */}
+          {[11, 18, 25].map((x) => (
+            <g key={x}>
+              <line x1={x} y1="16" x2={x} y2="21" className={styles.cord} />
+              <rect
+                x={x - 1.3}
+                y="21"
+                width="2.6"
+                height="1.2"
+                className={styles.lamp}
+                filter="url(#glow)"
+              />
+            </g>
+          ))}
+
           {/* pool table */}
-          <g>
+          <g transform="translate(-62 16)">
             <polygon
               points={chamfer(68, 8, 24, 14, 0.8)}
               className={styles.solid}
@@ -273,7 +329,7 @@ export default function CafeScene({
               y="9.6"
               width="20.8"
               height="10.8"
-              className={styles.felt}
+              className={`${styles.felt} ${styles.feltWarm}`}
             />
             {[
               [68.8, 8.8],
@@ -355,56 +411,33 @@ export default function CafeScene({
               />
             </g>
             <line x1="80" y1="31" x2="80" y2="41" className={styles.dashed} />
-            <text x="98" y="45" className={`${styles.tag} ${styles.tagEnd}`}>
+            <text x="98" y="28.6" className={`${styles.tag} ${styles.tagEnd}`}>
               DARTS
             </text>
           </g>
 
-          {/* lounge: two couches facing a table */}
+          {/* banquettes along the side walls, as in the picture */}
           <g>
-            <rect x="4" y="26" width="20" height="26" className={styles.zone} />
-            <line x1="6" y1="28" x2="22" y2="28" className={styles.solidLine} />
-            <rect x="6" y="28" width="16" height="4" className={styles.solid} />
-            <line
-              x1="11.33"
-              y1="28"
-              x2="11.33"
-              y2="32"
-              className={styles.hair}
-            />
-            <line
-              x1="16.67"
-              y1="28"
-              x2="16.67"
-              y2="32"
-              className={styles.hair}
-            />
-            <rect
-              x="11"
-              y="37"
-              width="6"
-              height="4"
-              className={styles.hairCyan}
-            />
-            <rect x="6" y="46" width="16" height="4" className={styles.solid} />
-            <line
-              x1="11.33"
-              y1="46"
-              x2="11.33"
-              y2="50"
-              className={styles.hair}
-            />
-            <line
-              x1="16.67"
-              y1="46"
-              x2="16.67"
-              y2="50"
-              className={styles.hair}
-            />
-            <line x1="6" y1="50" x2="22" y2="50" className={styles.solidLine} />
-            <text x="4" y="55.2" className={`${styles.tag} ${styles.tagStart}`}>
-              LOUNGE
-            </text>
+            {[40, 44.5, 49, 53.5].map((y) => (
+              <rect
+                key={`l${y}`}
+                x="3.5"
+                y={y}
+                width="3.4"
+                height="4"
+                className={styles.solid}
+              />
+            ))}
+            {[44, 48.5, 53].map((y) => (
+              <rect
+                key={`r${y}`}
+                x="93.1"
+                y={y}
+                width="3.4"
+                height="4"
+                className={styles.solid}
+              />
+            ))}
           </g>
 
           {/* booths */}

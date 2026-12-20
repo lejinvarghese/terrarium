@@ -264,3 +264,36 @@
   padding: 1rem;
   background: rgba(7, 9, 10, 0.55);
 }
+
+.feltWarm {
+  fill: rgba(255, 107, 53, 0.1);
+  stroke: rgba(255, 138, 61, 0.65);
+}
+.archGlass {
+  fill: rgba(0, 255, 242, 0.07);
+}
+.archFrame {
+  fill: none;
+  stroke: rgba(0, 255, 242, 0.7);
+  stroke-width: 0.25;
+}
+.tree {
+  fill: none;
+  stroke: rgba(6, 214, 160, 0.55);
+  stroke-width: 0.22;
+  stroke-linecap: square;
+}
+.sconce {
+  fill: #ff8a3d;
+}
+.sconceHalo {
+  fill: rgba(255, 138, 61, 0.18);
+}
+.cord {
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 0.12;
+}
+.lamp {
+  fill: #ff8a3d;
+  stroke: none;
+}
