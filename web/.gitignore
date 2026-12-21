@@ -31,3 +31,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Profiling files
+performance-summary.json
+performance-trace.json
+test-results/

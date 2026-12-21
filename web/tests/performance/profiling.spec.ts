@@ -30,7 +30,7 @@ test.describe("Performance Profiling", () => {
       window.sessionStorage.setItem("terrarium_preloader_shown", "true");
     });
 
-    await page.goto("http://localhost:3006/", { waitUntil: "networkidle" });
+    await page.goto("http://localhost:3000/", { waitUntil: "networkidle" });
 
     // Let any 3D/animations run for a few seconds
     await page.waitForTimeout(3000);
