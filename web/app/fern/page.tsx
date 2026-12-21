@@ -3728,7 +3728,7 @@ function MixDonut({ mix, epoch }) {
         className="mono"
         style={{ fontSize: 8.5, color: "#7FA8A6", marginBottom: 6 }}
       >
-        WHO DOES THIS CRAFT'S WORK · {epoch}
+        WHO DOES THIS CRAFT&apos;S WORK · {epoch}
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         <svg viewBox="0 0 120 120" width="116" style={{ flexShrink: 0 }}>
@@ -3789,10 +3789,10 @@ function DenizensPage() {
           <Tag n="DENIZENS" label="a terrarium, not an org chart" />
           <H2>One ecosystem. Every denizen on the right task.</H2>
           <Sub>
-            Nobody here is "staff" and nobody is "just a resident" — humans,
-            agents, robots, animals and living systems are all denizens of one
-            loop, each doing what it’s best built for. Slide the epoch to watch
-            the mix evolve.
+            Nobody here is &quot;staff&quot; and nobody is &quot;just a
+            resident&quot; — humans, agents, robots, animals and living systems
+            are all denizens of one loop, each doing what it’s best built for.
+            Slide the epoch to watch the mix evolve.
           </Sub>
           <div
             style={{

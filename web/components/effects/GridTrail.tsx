@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "./GridTrail.module.css";
 
 interface GridTrailProps {
@@ -18,13 +18,26 @@ export default function GridTrail({
 }: GridTrailProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const p5Instance = useRef<any>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
 
   useEffect(() => {
-    if (!containerRef.current || typeof window === "undefined") return;
+    // Delay loading the heavy p5 canvas by 500ms to allow FCP to complete first
+    const timer = setTimeout(() => {
+      setShouldLoad(true);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!shouldLoad || !containerRef.current || typeof window === "undefined")
+      return;
 
     // Dynamically import p5 on client side only
+    let isMounted = true;
+
     const loadP5 = async () => {
       const p5Module = await import("p5");
+      if (!isMounted) return;
       const p5 = p5Module.default;
 
       // Grid state
@@ -37,7 +50,9 @@ export default function GridTrail({
       const sketch = (p: any) => {
         p.setup = () => {
           const canvas = p.createCanvas(p.windowWidth, p.windowHeight);
-          canvas.parent(containerRef.current!);
+          if (containerRef.current) {
+            canvas.parent(containerRef.current);
+          }
 
           // Initialize grid
           cols = Math.ceil(p.width / cellSize);
@@ -125,11 +140,12 @@ export default function GridTrail({
     loadP5();
 
     return () => {
+      isMounted = false;
       if (p5Instance.current) {
         p5Instance.current.remove();
       }
     };
-  }, [cellSize, trailColor, fadeSpeed, trailRadius]);
+  }, [shouldLoad, cellSize, trailColor, fadeSpeed, trailRadius]);
 
   return <div ref={containerRef} className={styles.gridTrail} />;
 }
