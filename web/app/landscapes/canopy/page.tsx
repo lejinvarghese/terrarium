@@ -37,16 +37,6 @@ type Stats = {
   activitySince: string | null;
 };
 
-const MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
-
-/** "SINCE DEC 19", or "SINCE DEC 10 2025" when it is not this year. */
-const since = (day: string | null | undefined) => {
-  if (!day) return undefined;
-  const [y, m, d] = day.split("-").map(Number);
-  const year = y === new Date().getFullYear() ? "" : ` ${y}`;
-  return `SINCE ${MONTHS[m - 1]} ${d}${year}`;
-};
-
 const sum = (rows: Count[]) => rows.reduce((total, r) => total + r.count, 0);
 
 export default function CanopyPage() {
@@ -149,23 +139,16 @@ export default function CanopyPage() {
             <SummaryCard
               label="Total Memories"
               value={stats ? sum(stats.memories) : 0}
-              caption={since(stats?.memoriesSince)}
               data={stats?.memories}
             />
             <SummaryCard
               label="Total Runs"
               value={stats ? sum(stats.runs) : 0}
-              caption={
-                stats && sum(stats.runs)
-                  ? `${stats.runsOk}/${stats.runsChecked} OK · ${since(stats.runsSince)}`
-                  : undefined
-              }
               data={stats?.runs}
             />
             <SummaryCard
               label="Event Telemetry"
               value={stats ? sum(stats.activity) : 0}
-              caption={since(stats?.activitySince)}
               data={stats?.activity}
             />
           </div>

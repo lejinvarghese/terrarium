@@ -173,13 +173,13 @@ export default function CircularHUD({
         />
         <text
           x="1000"
-          y="795"
+          y="819"
           textAnchor="middle"
-          fill="rgba(235, 250, 29, 0.5)"
-          fontSize="11"
+          fill="rgba(235, 250, 29, 0.9)"
+          fontSize="26"
           fontFamily="JetBrains Mono, monospace"
-          letterSpacing="3"
-          fontWeight="300"
+          letterSpacing="6"
+          fontWeight="500"
         >
           CPU
         </text>
@@ -201,13 +201,13 @@ export default function CircularHUD({
         />
         <text
           x="1000"
-          y="715"
+          y="739"
           textAnchor="middle"
-          fill="rgba(0, 255, 136, 0.5)"
-          fontSize="11"
+          fill="rgba(0, 255, 136, 0.9)"
+          fontSize="26"
           fontFamily="JetBrains Mono, monospace"
-          letterSpacing="3"
-          fontWeight="300"
+          letterSpacing="6"
+          fontWeight="500"
         >
           MEM
         </text>
@@ -229,13 +229,13 @@ export default function CircularHUD({
         />
         <text
           x="1000"
-          y="635"
+          y="659"
           textAnchor="middle"
-          fill="rgba(255, 184, 0, 0.5)"
-          fontSize="11"
+          fill="rgba(255, 184, 0, 0.9)"
+          fontSize="26"
           fontFamily="JetBrains Mono, monospace"
-          letterSpacing="3"
-          fontWeight="300"
+          letterSpacing="6"
+          fontWeight="500"
         >
           GPU
         </text>
@@ -257,13 +257,13 @@ export default function CircularHUD({
         />
         <text
           x="1000"
-          y="555"
+          y="579"
           textAnchor="middle"
-          fill="rgba(255, 100, 200, 0.5)"
-          fontSize="11"
+          fill="rgba(255, 100, 200, 0.9)"
+          fontSize="26"
           fontFamily="JetBrains Mono, monospace"
-          letterSpacing="3"
-          fontWeight="300"
+          letterSpacing="6"
+          fontWeight="500"
         >
           VRAM
         </text>
@@ -285,13 +285,13 @@ export default function CircularHUD({
         />
         <text
           x="1000"
-          y="475"
+          y="499"
           textAnchor="middle"
-          fill="rgba(0, 255, 242, 0.5)"
-          fontSize="11"
+          fill="rgba(0, 255, 242, 0.9)"
+          fontSize="26"
           fontFamily="JetBrains Mono, monospace"
-          letterSpacing="3"
-          fontWeight="300"
+          letterSpacing="6"
+          fontWeight="500"
         >
           TEMP
         </text>

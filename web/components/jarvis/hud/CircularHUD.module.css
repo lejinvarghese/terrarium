@@ -104,7 +104,7 @@
 
 .panelTitle {
   font-family: "JetBrains Mono", monospace;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--jarvis-text-dim);
   letter-spacing: 2px;
@@ -112,8 +112,8 @@
 
 .panelValue {
   font-family: "JetBrains Mono", monospace;
-  font-size: 16px;
-  font-weight: 300;
+  font-size: 18px;
+  font-weight: 400;
   color: var(--jarvis-primary);
   letter-spacing: 3px;
   text-shadow: var(--jarvis-shadow-sm);
@@ -134,10 +134,10 @@
   }
 
   .panelTitle {
-    font-size: 8px;
+    font-size: 10px;
   }
 
   .panelValue {
-    font-size: 12px;
+    font-size: 14px;
   }
 }
