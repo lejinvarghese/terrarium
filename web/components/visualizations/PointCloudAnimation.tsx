@@ -70,8 +70,16 @@ export default function PointCloudAnimation() {
       glowCtx.fill();
     }
 
+    // Animation advances at 1.8 rad/s (0.03 per 60fps frame), independent of
+    // display refresh rate, and rendering is capped at ~60fps.
+    const TIME_SCALE = 0.03 * 60;
+    const FRAME_INTERVAL = 1000 / 60;
+    const FRAME_TOLERANCE = 1; // ms; avoids skipping frames on 60Hz displays
     let t = 0;
-    const animate = () => {
+    let lastFrameTime = 0;
+    let running = false;
+
+    const draw = () => {
       // Clear canvas with black background
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, width, height);
@@ -112,14 +120,57 @@ export default function PointCloudAnimation() {
           ctx.fillRect(px, py, 1.5, 1.5);
         }
       }
+    };
 
-      t += 0.03;
+    const animate = (now: number) => {
+      if (!running) return;
+      animationFrameRef.current = requestAnimationFrame(animate);
+
+      const elapsed = now - lastFrameTime;
+      if (elapsed < FRAME_INTERVAL - FRAME_TOLERANCE) return;
+
+      // Clamp so a long pause (tab switch) doesn't cause a time jump.
+      t += (Math.min(elapsed, 100) / 1000) * TIME_SCALE;
+      lastFrameTime = now;
       if (t > 2 * Math.PI) t = 0;
 
+      draw();
+    };
+
+    const start = () => {
+      if (running) return;
+      running = true;
+      lastFrameTime = performance.now();
       animationFrameRef.current = requestAnimationFrame(animate);
     };
 
-    animate();
+    const stop = () => {
+      running = false;
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = undefined;
+      }
+    };
+
+    // Run only while the canvas is on screen and the tab is visible.
+    let isIntersecting = true;
+    const syncRunning = () => {
+      if (isIntersecting && !document.hidden) start();
+      else stop();
+    };
+
+    draw(); // first frame immediately so the canvas is never blank
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isIntersecting = entry.isIntersecting;
+        syncRunning();
+      },
+      { rootMargin: "100px 0px" },
+    );
+    observer.observe(canvas);
+    document.addEventListener("visibilitychange", syncRunning);
+    syncRunning();
 
     const handleResize = () => {
       const size = updateCanvasSize();
@@ -133,9 +184,9 @@ export default function PointCloudAnimation() {
 
     return () => {
       window.removeEventListener("resize", handleResize);
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
+      document.removeEventListener("visibilitychange", syncRunning);
+      observer.disconnect();
+      stop();
     };
   }, []);
 
