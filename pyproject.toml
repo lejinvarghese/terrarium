@@ -94,4 +94,4 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 "scripts/*.py" = ["E402"]  # Allow imports not at top in scripts
-"utils/**/*.py" = ["E741", "F841"]  # Allow ambiguous variable names in utils
+"src/landscapes/canopy/meanwhile/**/*.py" = ["E741", "F841"]  # vendored app, kept as-is

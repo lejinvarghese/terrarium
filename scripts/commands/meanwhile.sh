@@ -2,7 +2,7 @@
 # Run Meanwhile - Matrix-style terminal screensaver with live news
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && cd ../.. && pwd)"
-MEANWHILE_DIR="$SCRIPT_DIR/utils/meanwhile"
+MEANWHILE_DIR="$SCRIPT_DIR/src/landscapes/canopy/meanwhile"
 
 # Check if meanwhile.py exists
 if [ ! -f "$MEANWHILE_DIR/meanwhile.py" ]; then

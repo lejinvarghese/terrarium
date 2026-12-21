@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { bots } from "@/data/bots";
@@ -14,10 +14,14 @@ import WorldMap from "@/components/landscapes/WorldMap";
 import SecureAccessModal from "@/components/ui/SecureAccessModal";
 import { CANOPY_SERVICES } from "@/components/landscapes/canopy/services";
 import EngineView from "@/components/landscapes/engine/EngineView";
+import ServiceLauncher from "@/components/landscapes/canopy/ServiceLauncher";
+import MeanwhileView from "@/components/landscapes/canopy/MeanwhileView";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
 });
+
+const LAUNCH_NAMES: Record<string, string> = { worldmonitor: "World Monitor" };
 
 type HoverState = { id: string; x: number; y: number } | null;
 type Count = { name: string; count: number };
@@ -48,9 +52,20 @@ export default function CanopyPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [hover, setHover] = useState<HoverState>(null);
   const [opening, setOpening] = useState<string | null>(null);
+  const [launching, setLaunching] = useState<string | null>(null);
+  const [meanwhile, setMeanwhile] = useState(false);
+  const [authed, setAuthed] = useState(false);
+  const popupRef = useRef<Window | null>(null);
   const [tab, setTab] = useState<"world" | "engine">("world");
   const [stats, setStats] = useState<Stats | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    fetch("/api/auth/session")
+      .then((res) => res.json())
+      .then((data) => setAuthed(data.authenticated === true))
+      .catch(() => setAuthed(false));
+  }, []);
 
   // The retired /scheduler page redirects here with ?tab=engine.
   useEffect(() => {
@@ -75,11 +90,27 @@ export default function CanopyPage() {
     () => bots.map((bot) => ({ agent_id: bot.id, agent_name: bot.name })),
     [],
   );
+  // A tab opened inside the click is allowed by the browser; one opened after waiting is not.
+  const beginLaunch = (id: string) => {
+    const tab = window.open("", "_blank");
+    tab?.document.write(
+      "<title>Starting…</title><body style='background:#020807;color:#06d6a0;" +
+        "font-family:monospace;padding:2rem'>Starting " +
+        (LAUNCH_NAMES[id] || id) +
+        "…</body>",
+    );
+    popupRef.current = tab;
+    setLaunching(id);
+  };
+
   const openService = (id: string) => {
     const service = CANOPY_SERVICES[id];
     if (!service) return;
-    if (service.tab) setTab(service.tab);
-    else if (service.secure) setOpening(id);
+    if (service.tab) return setTab(service.tab);
+    if (service.view) return setMeanwhile(true);
+    // Starting uses the host's Docker, so it needs the login first.
+    if (service.launch) return authed ? beginLaunch(id) : setOpening(id);
+    if (service.secure) setOpening(id);
     else router.push(service.url);
   };
 
@@ -203,9 +234,28 @@ export default function CanopyPage() {
           isOpen
           onClose={() => setOpening(null)}
           targetUrl={CANOPY_SERVICES[opening].url}
+          onAuthenticated={
+            CANOPY_SERVICES[opening].launch
+              ? () => {
+                  setAuthed(true);
+                  beginLaunch(opening);
+                }
+              : undefined
+          }
           title="ACCESS"
         />
       )}
+      {launching && !meanwhile && CANOPY_SERVICES[launching] && (
+        <ServiceLauncher
+          key={launching}
+          id={launching}
+          name={LAUNCH_NAMES[launching] || launching}
+          url={CANOPY_SERVICES[launching].url}
+          popup={popupRef.current}
+          onClose={() => setLaunching(null)}
+        />
+      )}
+      {meanwhile && <MeanwhileView onClose={() => setMeanwhile(false)} />}
       {hover && hovered && (
         <AgentHoverCard
           image={hovered.image}

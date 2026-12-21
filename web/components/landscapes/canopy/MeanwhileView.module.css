@@ -1,0 +1,73 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: #020807;
+  cursor: pointer;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(720px, 88vw);
+  text-align: center;
+  font-family: var(--font-jetbrains-mono), monospace;
+  pointer-events: none;
+}
+
+.kind {
+  font-size: 0.7rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: #06d6a0;
+  margin-bottom: 1rem;
+}
+
+.headline {
+  font-size: clamp(1.1rem, 2.6vw, 1.9rem);
+  line-height: 1.5;
+  color: #e8fff8;
+  text-shadow: 0 0 18px rgba(6, 214, 160, 0.6);
+  min-height: 6em;
+  animation: rise 0.8s ease-out;
+}
+
+.source {
+  margin-top: 1rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.5rem;
+  text-align: center;
+  font-family: var(--font-jetbrains-mono), monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

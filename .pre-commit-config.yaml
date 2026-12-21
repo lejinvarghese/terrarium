@@ -1,3 +1,5 @@
+# The World Monitor and Meanwhile apps live in the Canopy exactly as they came; hooks leave them alone.
+exclude: ^src/landscapes/canopy/(worldmonitor|meanwhile)/
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.5.0

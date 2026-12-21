@@ -76,6 +76,32 @@ CELLS = [
             "clock, light spilling through its leaf-shaped vents"
         ),
     },
+    {
+        "q": -1,
+        "r": 0,
+        "name": "World Monitor",
+        "kind": "watchtower",
+        "service": "worldmonitor",
+        "keepers": ["nyx"],
+        "purpose": "the lookout where live feeds from around the world are watched and summarised",
+        "blurb": (
+            "an open watchtower crowned with a slow-turning glass globe, ringed by "
+            "hovering lenses that catch light from distant places"
+        ),
+    },
+    {
+        "q": -1,
+        "r": 1,
+        "name": "Meanwhile",
+        "kind": "gallery",
+        "service": "meanwhile",
+        "keepers": ["anya"],
+        "purpose": "a curtain of falling headlines and poetry, the world's news as code rain",
+        "blurb": (
+            "a quiet balcony hung with cascading strands of glowing glyphs, like rain "
+            "made of light, falling past leaf-shaped windows"
+        ),
+    },
 ]
 
 

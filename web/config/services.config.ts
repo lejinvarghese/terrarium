@@ -23,6 +23,10 @@ export const SERVICE_CONFIG = {
   scheduler: {
     port: 5000,
   },
+  worldmonitor: {
+    // Where World Monitor answers for the person opening it; override when it is exposed elsewhere.
+    url: process.env.NEXT_PUBLIC_WORLDMONITOR_URL || "http://localhost:3737",
+  },
   telegram: {
     botUsername: "casper_whispers_bot",
     url: "https://t.me/casper_whispers_bot",

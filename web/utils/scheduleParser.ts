@@ -188,9 +188,15 @@ export function calculateLastRun(nextRun: Date, schedule: string): Date {
 
 /**
  * Whose routine this is. Anything that runs an agent's persona (`build_prompt`) is the
- * Canopy's; the rest is the engine's own housekeeping (the Undergrowth's incubator and
- * quarks, the World Monitor seeders), which belongs to the system, not to an agent.
+ * Canopy's, and so is the World Monitor, which lives in the Canopy. The rest is the
+ * engine's own housekeeping (the Undergrowth's incubator and quarks), which belongs to
+ * the system, not to an agent.
  */
 export function taskScope(command: string): "canopy" | "system" {
-  return command.includes("build_prompt") ? "canopy" : "system";
+  return /build_prompt|worldmonitor/.test(command) ? "canopy" : "system";
+}
+
+/** "World Monitor" from "<emoji> World Monitor - Data Seeders". */
+export function taskOwner(taskName: string): string {
+  return taskName.match(/^\S+\s+(.+?)\s+-\s/)?.[1] ?? "";
 }

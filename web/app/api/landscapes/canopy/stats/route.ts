@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { bots } from "@/data/bots";
 import { readJsonl, DATA_DIR } from "@/utils/dataLogs";
-import { taskScope } from "@/utils/scheduleParser";
+import { taskOwner, taskScope } from "@/utils/scheduleParser";
 import { readFile } from "fs/promises";
 import { join } from "path";
 
@@ -105,7 +105,9 @@ export async function GET() {
     memoriesSince: memories.since,
     runsSince: earliest(runs),
     activitySince: earliest(activity),
-    runs: tally(runs.map((r) => nameOf.get(r.agent) || "All Agents")),
+    runs: tally(
+      runs.map((r) => nameOf.get(r.agent) || taskOwner(r.task) || "Canopy"),
+    ),
     // Only the scheduler records an outcome; a transcript cannot tell success from failure.
     runsOk: runs.filter((r) => r.ok === true).length,
     runsChecked: runs.filter((r) => typeof r.ok === "boolean").length,

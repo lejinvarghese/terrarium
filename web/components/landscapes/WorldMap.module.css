@@ -97,14 +97,16 @@
 .label {
   fill: #fff;
   font-family: var(--font-mono);
-  font-size: 6.4px;
+  font-size: 4.6px;
   font-weight: bold;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-anchor: middle;
-  stroke: #000;
-  stroke-width: 2.4px;
-  paint-order: stroke;
-  stroke-linejoin: round;
+  pointer-events: none;
+}
+/* A flat, even tint over a cell's picture so its name reads on bright art; no outline or shadow. */
+.labelDim {
+  fill: #000;
+  opacity: 0.22;
   pointer-events: none;
 }
 .rising .builtCell {

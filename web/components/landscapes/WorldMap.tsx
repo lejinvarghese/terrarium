@@ -114,9 +114,19 @@ const corner = (cx: number, cy: number, i: number, s = SIZE) => {
 const hexPoints = (cx: number, cy: number, s = SIZE) =>
   Array.from({ length: 6 }, (_, i) => corner(cx, cy, i, s).join(",")).join(" ");
 const key = (q: number, r: number) => `${q},${r}`;
-const short = (name: string) => {
-  const t = name.toUpperCase();
-  return t.length > 13 ? `${t.slice(0, 12)}…` : t;
+/** A cell's name in capitals, wrapped onto lines that fit inside the hexagon. */
+const LINE_CHARS = 10;
+const labelLines = (name: string): string[] => {
+  const lines: string[] = [];
+  for (const word of name.toUpperCase().split(/\s+/).filter(Boolean)) {
+    const last = lines[lines.length - 1];
+    if (last && last.length + 1 + word.length <= LINE_CHARS) {
+      lines[lines.length - 1] = `${last} ${word}`;
+    } else {
+      lines.push(word);
+    }
+  }
+  return lines.map((l) => (l.length > 12 ? `${l.slice(0, 11)}…` : l));
 };
 
 export default function WorldMap({
@@ -451,16 +461,31 @@ export default function WorldMap({
                 )}
                 {!wild && (
                   <>
+                    {c.image && (
+                      <polygon
+                        points={hexPoints(x, y, SIZE - 1.5)}
+                        className={styles.labelDim}
+                      />
+                    )}
                     <text
                       x={x}
-                      y={y + SIZE * 0.62}
+                      y={y}
                       className={styles.label}
-                      style={{
-                        fontSize: 6.4 / Math.sqrt(zoom.k),
-                        strokeWidth: 2.4 / Math.sqrt(zoom.k),
-                      }}
+                      style={{ fontSize: 4.6 / Math.sqrt(zoom.k) }}
                     >
-                      {short(c.name || "")}
+                      {labelLines(c.name || "").map((line, i, all) => (
+                        <tspan
+                          key={i}
+                          x={x}
+                          dy={
+                            i === 0
+                              ? `${0.35 - (all.length - 1) * 0.55}em`
+                              : "1.1em"
+                          }
+                        >
+                          {line}
+                        </tspan>
+                      ))}
                     </text>
                   </>
                 )}
