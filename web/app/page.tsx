@@ -40,9 +40,20 @@ export default function Home() {
         <div className="container">
           <h1 className={styles.title}>terrarium</h1>
           <p className={styles.tagline}>
-            A digital home where cybernetic minds swarm, grow, and tend to your
-            ecosystem. Step through the glass—where technology and life merge as
-            one.
+            A home where biological, synthetic, and cybernetic minds
+            symbiotically coevolve in a shared ecosystem. Step through the
+            glass, and observe the evolution of{" "}
+            <b className={styles.human}>humans</b> into{" "}
+            <b className={styles.cybern}>cyberns</b> and{" "}
+            <b className={styles.synth}>synths</b>.
+            <span className={styles.lineage}>
+              <span className={styles.human}>homo sapiens</span>
+              <span className={styles.arrow}> -&gt; [</span>
+              <span className={styles.cybern}>homo cyberneticus</span>
+              <span className={styles.arrow}>, </span>
+              <span className={styles.synth}>synthetica sapiens</span>
+              <span className={styles.arrow}>]</span>
+            </span>
           </p>
           <Link href="/landscapes" className={`${styles.cta} cursor-hover`}>
             Explore

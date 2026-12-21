@@ -67,6 +67,31 @@
   line-height: 1.6;
 }
 
+/* Lineage colors: human / cybern / synth */
+.human {
+  color: #a8d8b9;
+}
+
+.cybern {
+  color: #9cc9ea;
+}
+
+.synth {
+  color: #c9b3e6;
+}
+
+.lineage {
+  display: block;
+  margin-top: 1.5rem;
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+  font-size: 0.8em;
+  letter-spacing: 0.05em;
+}
+
+.arrow {
+  color: rgba(255, 255, 255, 0.5);
+}
+
 .cta {
   background: #ebfa1d;
   color: #000000;
@@ -104,29 +129,28 @@
 
 /* ServicesSection - Matching NCC grid */
 .services {
-  padding: 10rem 0;
+  padding: 10rem 0 0;
   background: #000000;
 }
 
 .sectionTitle {
-  font-size: clamp(2rem, 5vw, 3.5rem);
-  margin-bottom: 5rem;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  margin-bottom: 3.5rem;
   font-weight: 300;
   color: #ffffff;
-  text-transform: lowercase;
-  letter-spacing: -0.01em;
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
 }
 
 .titlePrefix {
   color: #ebfa1d;
-  font-family: var(--font-mono);
 }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
   gap: 3rem;
-  margin-bottom: 6rem;
 }
 
 /* Service Cards - NCC Style */
@@ -298,7 +322,10 @@
     gap: 2rem;
   }
 
-  .services,
+  .services {
+    padding: 6rem 0 0;
+  }
+
   .about {
     padding: 6rem 0;
   }
