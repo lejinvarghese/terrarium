@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import ServiceCard from "@/components/sections/ServiceCard";
 import Navigation from "@/components/navigation/Navigation";
 import styles from "./page.module.css";
+import { useInView } from "react-intersection-observer";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
@@ -20,6 +21,11 @@ const PointCloudAnimation = dynamic(
 );
 
 export default function Home() {
+  const { ref: pointCloudRef, inView: isPointCloudInView } = useInView({
+    triggerOnce: true,
+    rootMargin: "200px 0px", // Load slightly before it comes into view
+  });
+
   return (
     <main className={styles.main}>
       <Navigation />
@@ -45,8 +51,12 @@ export default function Home() {
       </section>
 
       {/* Point Cloud Animation - Shimmering yellow wave */}
-      <section className={styles.pointCloud}>
-        <PointCloudAnimation />
+      <section className={styles.pointCloud} ref={pointCloudRef}>
+        {isPointCloudInView ? (
+          <PointCloudAnimation />
+        ) : (
+          <div style={{ height: "600px" }} />
+        )}
       </section>
 
       {/* Services Grid Section */}

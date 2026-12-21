@@ -14,7 +14,6 @@
   height: auto;
   display: block;
   border-radius: 8px;
-  box-shadow: 0 0 20px rgba(235, 250, 29, 0.15);
 }
 
 @media (max-width: 768px) {
