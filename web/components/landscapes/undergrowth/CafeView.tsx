@@ -35,11 +35,18 @@ interface Table {
 interface Session {
   id: number;
   day: string;
+  started_at: string | null;
   status: string;
   attendees: string[];
   absentees: string[];
   summary: string | null;
 }
+
+// "2026-12-20 · 18:28": the evening's date plus the minute it actually opened
+const sessionLabel = (s: Session) => {
+  const time = s.started_at?.match(/T(\d{2}:\d{2})/)?.[1];
+  return time ? `${s.day} · ${time}` : s.day;
+};
 
 const SPEEDS = [1, 2, 4];
 const POLL_MS = 4000;
@@ -226,7 +233,7 @@ export default function CafeView({
   const visible = posts.slice(0, cursor + 1);
   const live = session?.status === "running";
   const hud = session
-    ? `${session.day} · ${session.attendees.length} PRESENT${
+    ? `${sessionLabel(session)} · ${session.attendees.length} PRESENT${
         session.absentees.length ? ` · ${session.absentees.length} AWAY` : ""
       }${session.status === "running" ? " · LIVE" : ""}`
     : "";
@@ -248,7 +255,7 @@ export default function CafeView({
         >
           {sessions.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.day}
+              {sessionLabel(s)}
               {s.status === "running" ? " · live" : ""}
             </option>
           ))}

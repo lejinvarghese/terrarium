@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { bots } from "@/data/bots";
@@ -19,6 +19,29 @@ const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
 });
 
 type HoverState = { id: string; x: number; y: number } | null;
+type Count = { name: string; count: number };
+type Stats = {
+  memories: Count[];
+  memoriesSince: string | null;
+  runs: Count[];
+  runsOk: number;
+  runsChecked: number;
+  runsSince: string | null;
+  activity: Count[];
+  activitySince: string | null;
+};
+
+const MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
+
+/** "SINCE DEC 19", or "SINCE DEC 10 2025" when it is not this year. */
+const since = (day: string | null | undefined) => {
+  if (!day) return undefined;
+  const [y, m, d] = day.split("-").map(Number);
+  const year = y === new Date().getFullYear() ? "" : ` ${y}`;
+  return `SINCE ${MONTHS[m - 1]} ${d}${year}`;
+};
+
+const sum = (rows: Count[]) => rows.reduce((total, r) => total + r.count, 0);
 
 function Section({ title, items }: { title: string; items: string[] }) {
   return (
@@ -42,7 +65,19 @@ export default function CanopyPage() {
   const [hover, setHover] = useState<HoverState>(null);
   const [tab, setTab] = useState<"world" | "profiles">("world");
   const [opening, setOpening] = useState<string | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    const load = () =>
+      fetch("/api/landscapes/canopy/stats")
+        .then((res) => res.json())
+        .then(setStats)
+        .catch(console.error);
+    load();
+    const interval = setInterval(load, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   // The map names a cell's keepers by agent id; here that is the bot's id.
   const residents = useMemo(
@@ -78,12 +113,30 @@ export default function CanopyPage() {
         />
         <LandscapeSwitcher current="canopy" />
 
-        <div className={styles.dashboardSection}>
-          <div className={styles.summaryCards}>
+        <div className={`${styles.dashboardSection} ${styles.dashboardSingle}`}>
+          <div className={`${styles.summaryCards} ${styles.summaryCardsWide}`}>
+            <SummaryCard label="Active Synths" value={bots.length} />
             <SummaryCard
-              label="Active Synths"
-              value={bots.length}
-              data={bots.map((bot) => ({ name: bot.name, count: 1 }))}
+              label="Total Memories"
+              value={stats ? sum(stats.memories) : 0}
+              caption={since(stats?.memoriesSince)}
+              data={stats?.memories}
+            />
+            <SummaryCard
+              label="Total Runs"
+              value={stats ? sum(stats.runs) : 0}
+              caption={
+                stats && sum(stats.runs)
+                  ? `${stats.runsOk}/${stats.runsChecked} OK · ${since(stats.runsSince)}`
+                  : undefined
+              }
+              data={stats?.runs}
+            />
+            <SummaryCard
+              label="Event Telemetry"
+              value={stats ? sum(stats.activity) : 0}
+              caption={since(stats?.activitySince)}
+              data={stats?.activity}
             />
           </div>
         </div>

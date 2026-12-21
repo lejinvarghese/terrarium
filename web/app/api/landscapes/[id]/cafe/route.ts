@@ -34,12 +34,13 @@ export async function GET(
 
     const rows = db
       .prepare(
-        `SELECT id, day, status, attendees, absentees, summary
-         FROM cafe_sessions ORDER BY day DESC LIMIT 60`,
+        `SELECT id, day, started_at, status, attendees, absentees, summary
+         FROM cafe_sessions ORDER BY day DESC, started_at DESC LIMIT 60`,
       )
       .all() as {
       id: number;
       day: string;
+      started_at: string | null;
       status: string;
       attendees: string;
       absentees: string;
@@ -49,6 +50,7 @@ export async function GET(
     const sessions = rows.map((r) => ({
       id: r.id,
       day: r.day,
+      started_at: r.started_at,
       status: r.status,
       attendees: parseIds(r.attendees),
       absentees: parseIds(r.absentees),

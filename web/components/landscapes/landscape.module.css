@@ -26,6 +26,22 @@
   gap: 1rem;
 }
 
+/* Canopy has no network graph, so its cards take the whole row. */
+.dashboardSingle {
+  grid-template-columns: 1fr;
+}
+
+.summaryCardsWide {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.cardCaption {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 0.25rem;
+}
+
 .summaryCard {
   background: rgba(20, 20, 20, 0.8);
   border: 1px solid rgba(235, 250, 29, 0.2);
@@ -422,4 +438,16 @@
   font-size: 1.1rem;
   color: #888;
   line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+  .summaryCardsWide {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .summaryCardsWide {
+    grid-template-columns: 1fr;
+  }
 }
