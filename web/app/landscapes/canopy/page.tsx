@@ -16,6 +16,7 @@ import { CANOPY_SERVICES } from "@/components/landscapes/canopy/services";
 import EngineView from "@/components/landscapes/engine/EngineView";
 import ServiceLauncher from "@/components/landscapes/canopy/ServiceLauncher";
 import MeanwhileView from "@/components/landscapes/canopy/MeanwhileView";
+import JarvisView from "@/components/landscapes/canopy/JarvisView";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
@@ -54,6 +55,7 @@ export default function CanopyPage() {
   const [opening, setOpening] = useState<string | null>(null);
   const [launching, setLaunching] = useState<string | null>(null);
   const [meanwhile, setMeanwhile] = useState(false);
+  const [jarvis, setJarvis] = useState(false);
   const [authed, setAuthed] = useState(false);
   const popupRef = useRef<Window | null>(null);
   const [tab, setTab] = useState<"world" | "engine">("world");
@@ -103,13 +105,19 @@ export default function CanopyPage() {
     setLaunching(id);
   };
 
+  const openView = (view: "meanwhile" | "jarvis") =>
+    view === "jarvis" ? setJarvis(true) : setMeanwhile(true);
+
   const openService = (id: string) => {
     const service = CANOPY_SERVICES[id];
     if (!service) return;
     if (service.tab) return setTab(service.tab);
-    if (service.view) return setMeanwhile(true);
-    // Starting uses the host's Docker, so it needs the login first.
-    if (service.launch) return authed ? beginLaunch(id) : setOpening(id);
+    // Starting a service uses the host's Docker, and Jarvis shows its vitals: both need the login.
+    if (service.secure && !authed && (service.launch || service.view)) {
+      return setOpening(id);
+    }
+    if (service.view) return openView(service.view);
+    if (service.launch) return beginLaunch(id);
     if (service.secure) setOpening(id);
     else router.push(service.url);
   };
@@ -235,10 +243,12 @@ export default function CanopyPage() {
           onClose={() => setOpening(null)}
           targetUrl={CANOPY_SERVICES[opening].url}
           onAuthenticated={
-            CANOPY_SERVICES[opening].launch
+            CANOPY_SERVICES[opening].launch || CANOPY_SERVICES[opening].view
               ? () => {
+                  const service = CANOPY_SERVICES[opening];
                   setAuthed(true);
-                  beginLaunch(opening);
+                  if (service.view) openView(service.view);
+                  else beginLaunch(opening);
                 }
               : undefined
           }
@@ -256,6 +266,7 @@ export default function CanopyPage() {
         />
       )}
       {meanwhile && <MeanwhileView onClose={() => setMeanwhile(false)} />}
+      {jarvis && authed && <JarvisView onClose={() => setJarvis(false)} />}
       {hover && hovered && (
         <AgentHoverCard
           image={hovered.image}

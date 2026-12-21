@@ -24,6 +24,12 @@ const nextConfig = {
         permanent: false,
       },
       {
+        // Jarvis is a cell of the Canopy now, behind the same login
+        source: "/jarvis",
+        destination: "/landscapes/canopy",
+        permanent: false,
+      },
+      {
         source: "/undergrowth",
         destination: "/landscapes",
         permanent: false,

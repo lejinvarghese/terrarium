@@ -26,15 +26,6 @@ export default function Navigation() {
             <span className={styles.linkPrefix}>02</span>
             fern
           </a>
-          <a
-            href="https://jarvis.mutatedterrarium.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.link}
-          >
-            <span className={styles.linkPrefix}>03</span>
-            jarvis
-          </a>
         </div>
       </div>
     </nav>

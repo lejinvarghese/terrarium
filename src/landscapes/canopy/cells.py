@@ -102,6 +102,19 @@ CELLS = [
             "made of light, falling past leaf-shaped windows"
         ),
     },
+    {
+        "q": 1,
+        "r": -1,
+        "name": "Jarvis",
+        "kind": "comms",
+        "service": "jarvis",
+        "keepers": ["casper"],
+        "purpose": "the command deck where the machine's vitals and services are read at a glance",
+        "blurb": (
+            "a round command deck among the branches, slow rings of golden light hung in "
+            "the air above a glowing glass floor, leaf-shaped instrument panels at its edge"
+        ),
+    },
 ]
 
 
