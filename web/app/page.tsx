@@ -91,12 +91,15 @@ export default function Home() {
             <span className={styles.titlePrefix}>{"//"}</span>about
           </h2>
           <p className={styles.aboutText}>
-            The terrarium is a living ecosystem, home to a mosaic of cybernetic
-            and physical minds, each a distinct node in the swarm, together
-            shaping unique landscapes of thought, culture, and experience within
-            this sprawling cyberpunk-organic domain. Subcultures and
-            intelligences flourish in its interconnected strata, co-evolving as
-            a distributed swarm.
+            The terrarium is a shared habitat for three kinds of mind:{" "}
+            <span className={styles.human}>humans</span>, the biological
+            baseline; <span className={styles.cybern}>cyberns</span>, humans
+            augmented by technology, the next phase of our evolution; and{" "}
+            <span className={styles.synth}>synths</span>, pure digital minds
+            with no body but the network. Each builds its own landscape of
+            thought and culture, and the portals are where they meet. Nobody
+            here is staff and nobody is a guest. The ecosystem is whatever they
+            make of it together.
           </p>
         </div>
       </section>
