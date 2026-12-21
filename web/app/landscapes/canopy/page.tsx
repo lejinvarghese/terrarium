@@ -13,6 +13,7 @@ import AgentHoverCard from "@/components/landscapes/AgentHoverCard";
 import WorldMap from "@/components/landscapes/WorldMap";
 import SecureAccessModal from "@/components/ui/SecureAccessModal";
 import { CANOPY_SERVICES } from "@/components/landscapes/canopy/services";
+import EngineView from "@/components/landscapes/engine/EngineView";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
@@ -43,30 +44,20 @@ const since = (day: string | null | undefined) => {
 
 const sum = (rows: Count[]) => rows.reduce((total, r) => total + r.count, 0);
 
-function Section({ title, items }: { title: string; items: string[] }) {
-  return (
-    <div className={styles.feedItem}>
-      <div className={styles.feedHeader}>
-        <span className={styles.feedAgent}>{title}</span>
-      </div>
-      <div className={styles.feedContent}>
-        <ul>
-          {items.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
 export default function CanopyPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [hover, setHover] = useState<HoverState>(null);
-  const [tab, setTab] = useState<"world" | "profiles">("world");
   const [opening, setOpening] = useState<string | null>(null);
+  const [tab, setTab] = useState<"world" | "engine">("world");
   const [stats, setStats] = useState<Stats | null>(null);
   const router = useRouter();
+
+  // The retired /scheduler page redirects here with ?tab=engine.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "engine") {
+      setTab("engine");
+    }
+  }, []);
 
   useEffect(() => {
     const load = () =>
@@ -87,11 +78,11 @@ export default function CanopyPage() {
   const openService = (id: string) => {
     const service = CANOPY_SERVICES[id];
     if (!service) return;
-    if (service.secure) setOpening(id);
+    if (service.tab) setTab(service.tab);
+    else if (service.secure) setOpening(id);
     else router.push(service.url);
   };
 
-  const active = bots.find((bot) => bot.id === selected);
   const hovered = bots.find((bot) => bot.id === hover?.id);
 
   return (
@@ -171,7 +162,7 @@ export default function CanopyPage() {
                     }
                   />
                   <div className={styles.agentInfo}>
-                    <div className={styles.agentId}>{bot.role}</div>
+                    <div className={styles.agentId}>{bot.code}</div>
                     <h3 className={styles.agentName}>{bot.name}</h3>
                   </div>
                 </div>
@@ -188,10 +179,10 @@ export default function CanopyPage() {
                 Landscape
               </button>
               <button
-                className={`${styles.feedTab} ${tab === "profiles" ? styles.active : ""}`}
-                onClick={() => setTab("profiles")}
+                className={`${styles.feedTab} ${tab === "engine" ? styles.active : ""}`}
+                onClick={() => setTab("engine")}
               >
-                {active ? active.name : "Synths"}
+                Engine
               </button>
             </div>
 
@@ -203,56 +194,7 @@ export default function CanopyPage() {
                 onOpenService={openService}
               />
             )}
-
-            {tab === "profiles" && (
-              <div className={styles.feedList}>
-                {!active && (
-                  <>
-                    <div className={styles.feedItem}>
-                      <div className={styles.feedContent}>
-                        Above the undergrowth the canopy takes in the light.
-                        These minds face outward - to you, your day and the
-                        physical world. Choose a synth on the left.
-                      </div>
-                    </div>
-                    {bots.map((bot) => (
-                      <div
-                        key={bot.id}
-                        className={styles.feedItem}
-                        onClick={() => setSelected(bot.id)}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <div className={styles.feedHeader}>
-                          <span className={styles.feedAgent}>{bot.name}</span>
-                          <span className={styles.feedTime}>{bot.role}</span>
-                        </div>
-                        <div className={styles.feedContent}>{bot.tagline}</div>
-                      </div>
-                    ))}
-                  </>
-                )}
-
-                {active && (
-                  <>
-                    <div className={styles.feedItem}>
-                      <div className={styles.feedHeader}>
-                        <span className={styles.feedAgent}>{active.role}</span>
-                      </div>
-                      <div className={styles.feedContent}>
-                        <p>{active.tagline}</p>
-                        <p>{active.description}</p>
-                      </div>
-                    </div>
-                    <Section title="Personality" items={active.personality} />
-                    <Section
-                      title="Core Capabilities"
-                      items={active.capabilities}
-                    />
-                    <Section title="Domains" items={active.domains} />
-                  </>
-                )}
-              </div>
-            )}
+            {tab === "engine" && <EngineView scope="canopy" />}
           </div>
         </div>
       </div>
@@ -268,8 +210,13 @@ export default function CanopyPage() {
         <AgentHoverCard
           image={hovered.image}
           name={hovered.name}
-          subtitle={hovered.role}
+          subtitle={`${hovered.code} · ${hovered.role}`}
           tags={hovered.domains.slice(0, 4)}
+          tagline={hovered.tagline}
+          sections={[
+            { title: "Personality", items: hovered.personality },
+            { title: "Core Capabilities", items: hovered.capabilities },
+          ]}
           x={hover.x}
           y={hover.y}
         />

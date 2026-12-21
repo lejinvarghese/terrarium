@@ -9,12 +9,18 @@ const nextConfig = {
     serverComponentsExternalPackages: ["better-sqlite3"],
   },
   // Retired URLs keep working: /incubator is the synths' dashboard at
-  // /landscapes/undergrowth, and /undergrowth is replaced by the landscapes index
+  // /landscapes/undergrowth, /undergrowth is replaced by the landscapes index
   async redirects() {
     return [
       {
         source: "/incubator",
         destination: "/landscapes/undergrowth",
+        permanent: false,
+      },
+      {
+        // The scheduler page became the Engine tab of the Canopy
+        source: "/scheduler",
+        destination: "/landscapes/canopy?tab=engine",
         permanent: false,
       },
       {

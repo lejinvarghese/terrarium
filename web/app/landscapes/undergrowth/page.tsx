@@ -13,6 +13,7 @@ import SummaryCard from "@/components/landscapes/SummaryCard";
 import AgentHoverCard from "@/components/landscapes/AgentHoverCard";
 import CafeView from "@/components/landscapes/undergrowth/CafeView";
 import WorldMap from "@/components/landscapes/WorldMap";
+import EngineView from "@/components/landscapes/engine/EngineView";
 
 const GridTrail = dynamic(() => import("@/components/effects/GridTrail"), {
   ssr: false,
@@ -127,7 +128,7 @@ export default function UndergrowthPage() {
   const [hover, setHover] = useState<HoverState>(null);
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "messages" | "journals" | "cafe" | "world"
+    "messages" | "journals" | "cafe" | "engine" | "world"
   >("world");
 
   const fetchData = useCallback(async () => {
@@ -325,6 +326,12 @@ export default function UndergrowthPage() {
               >
                 Quarks
               </button>
+              <button
+                className={`${styles.feedTab} ${activeTab === "engine" ? styles.active : ""}`}
+                onClick={() => setActiveTab("engine")}
+              >
+                Engine
+              </button>
             </div>
 
             {activeTab === "messages" && (
@@ -360,6 +367,8 @@ export default function UndergrowthPage() {
                 onOpenCell={setActiveTab}
               />
             )}
+
+            {activeTab === "engine" && <EngineView scope="system" />}
 
             {activeTab === "cafe" && (
               <CafeView agents={agents} selectedAgent={selectedAgent} />

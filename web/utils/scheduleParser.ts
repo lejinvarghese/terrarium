@@ -185,3 +185,12 @@ export function calculateLastRun(nextRun: Date, schedule: string): Date {
 
   return lastRun;
 }
+
+/**
+ * Whose routine this is. Anything that runs an agent's persona (`build_prompt`) is the
+ * Canopy's; the rest is the engine's own housekeeping (the Undergrowth's incubator and
+ * quarks, the World Monitor seeders), which belongs to the system, not to an agent.
+ */
+export function taskScope(command: string): "canopy" | "system" {
+  return command.includes("build_prompt") ? "canopy" : "system";
+}

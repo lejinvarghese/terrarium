@@ -1,5 +1,7 @@
 export interface Bot {
   id: string;
+  /** Canopy resident code, X001 to X008, shown the way the Undergrowth shows A001. */
+  code: string;
   emoji: string;
   name: string;
   tagline: string;
@@ -15,6 +17,7 @@ export interface Bot {
 export const bots: Bot[] = [
   {
     id: 'cassia',
+    code: 'X001',
     emoji: '🌅',
     name: 'Cassia',
     image: '/assets/users/cassia.jpg',
@@ -46,6 +49,7 @@ export const bots: Bot[] = [
   },
   {
     id: 'pepper',
+    code: 'X002',
     emoji: '🌶️',
     name: 'Pepper',
     image: '/assets/users/pepper.jpg',
@@ -77,6 +81,7 @@ export const bots: Bot[] = [
   },
   {
     id: 'nigella',
+    code: 'X003',
     emoji: '🍝',
     name: 'Nigella',
     image: '/assets/users/nigella.jpg',
@@ -108,6 +113,7 @@ export const bots: Bot[] = [
   },
   {
     id: 'anya',
+    code: 'X004',
     emoji: '🎨',
     name: 'Anya',
     image: '/assets/users/anya.jpg',
@@ -139,6 +145,7 @@ export const bots: Bot[] = [
   },
   {
     id: 'nyx',
+    code: 'X005',
     emoji: '🚀',
     name: 'Nyx',
     image: '/assets/users/nyx.jpg',
@@ -170,6 +177,7 @@ export const bots: Bot[] = [
   },
   {
     id: 'freya',
+    code: 'X006',
     emoji: '💪',
     name: 'Freya',
     image: '/assets/users/freya.jpg',
@@ -201,6 +209,7 @@ export const bots: Bot[] = [
   },
   {
     id: 'sage',
+    code: 'X007',
     emoji: '🧙',
     name: 'Sage',
     image: '/assets/users/sage.jpg',
@@ -232,6 +241,7 @@ export const bots: Bot[] = [
   },
   {
     id: 'casper',
+    code: 'X008',
     emoji: '👻',
     name: 'Casper',
     image: '/assets/users/casper.jpg',

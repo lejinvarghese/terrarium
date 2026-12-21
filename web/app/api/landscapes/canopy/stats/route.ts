@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import { join } from "path";
 import { bots } from "@/data/bots";
+import { readJsonl, DATA_DIR } from "@/utils/dataLogs";
+import { taskScope } from "@/utils/scheduleParser";
+import { readFile } from "fs/promises";
+import { join } from "path";
 
 export const dynamic = "force-dynamic";
 
 type Count = { name: string; count: number };
 
 const QDRANT_URL = process.env.QDRANT_URL || "http://localhost:6333";
-const DATA_DIR = join(process.cwd(), "..", "data");
 
 const tally = (names: string[]): Count[] => {
   const counts = new Map<string, number>();
@@ -16,24 +17,6 @@ const tally = (names: string[]): Count[] => {
   return [...counts.entries()]
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count);
-};
-
-const readJsonl = async (file: string): Promise<Record<string, any>[]> => {
-  try {
-    const text = await fs.readFile(join(DATA_DIR, file), "utf8");
-    return text
-      .split("\n")
-      .filter(Boolean)
-      .flatMap((line) => {
-        try {
-          return [JSON.parse(line)];
-        } catch {
-          return [];
-        }
-      });
-  } catch {
-    return [];
-  }
 };
 
 /** Memories per Canopy agent. Only the agent tag is read, never the memory text. */
@@ -86,6 +69,17 @@ const earliest = (rows: Record<string, any>[]): string | null =>
     return day && (!min || day < min) ? day : min;
   }, null);
 
+/** Task name -> scope, from the schedule. Housekeeping jobs belong to the system, not the Canopy. */
+const scopesByTask = async (): Promise<Map<string, string>> => {
+  try {
+    const file = join(DATA_DIR, "..", "configs", "schedule.json");
+    const { tasks } = JSON.parse(await readFile(file, "utf8"));
+    return new Map(tasks.map((t: any) => [t.name, taskScope(t.command)]));
+  } catch {
+    return new Map();
+  }
+};
+
 /** Aggregate counts for the Canopy dashboard. No user ids and no content. */
 export async function GET() {
   const nameOf = new Map(bots.map((b) => [b.id, b.name]));
@@ -99,7 +93,11 @@ export async function GET() {
       readJsonl("agent_activity.jsonl"),
       readJsonl("agent_activity_backfill.jsonl"),
     ]);
-  const runs = [...oldRuns, ...liveRuns];
+  const scopes = await scopesByTask();
+  // Only the Canopy's own runs: an agent's, or a group routine like the weekly reflection.
+  const runs = [...oldRuns, ...liveRuns].filter(
+    (r) => nameOf.has(r.agent) || (!r.agent && scopes.get(r.task) === "canopy"),
+  );
   const activity = [...oldActivity, ...liveActivity];
 
   return NextResponse.json({
@@ -107,7 +105,7 @@ export async function GET() {
     memoriesSince: memories.since,
     runsSince: earliest(runs),
     activitySince: earliest(activity),
-    runs: tally(runs.map((r) => nameOf.get(r.agent) || "System")),
+    runs: tally(runs.map((r) => nameOf.get(r.agent) || "All Agents")),
     // Only the scheduler records an outcome; a transcript cannot tell success from failure.
     runsOk: runs.filter((r) => r.ok === true).length,
     runsChecked: runs.filter((r) => typeof r.ok === "boolean").length,
