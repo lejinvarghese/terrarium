@@ -31,7 +31,7 @@ start_named_tunnel() {
         echo "    🤖 https://dome.${TUNNEL_DOMAIN}"
         echo "    📚 https://archive.${TUNNEL_DOMAIN}"
         echo "    🔌 https://api.${TUNNEL_DOMAIN}"
-        echo "    🤖💫 https://jarvis.${TUNNEL_DOMAIN}"
+        echo "    🌍 https://worldmonitor.${TUNNEL_DOMAIN}"
         echo "    🌿 https://fern.${TUNNEL_DOMAIN}"
         return 0
     else

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start Jarvis auth proxy
+# Start World Monitor auth proxy
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -11,5 +11,5 @@ if [ ! -d "node_modules" ]; then
     npm install
 fi
 
-# Start jarvis proxy
-SERVICE=jarvis node server.js
+# Start worldmonitor proxy
+SERVICE=worldmonitor node server.js

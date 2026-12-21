@@ -4,12 +4,16 @@ const cookieParser = require("cookie-parser");
 const crypto = require("crypto");
 const config = require("./config.json");
 
-// Service to run (dome or archive)
+// Service to run: any key of config.json that has a port and a target
 const SERVICE = process.env.SERVICE || "dome";
 const serviceConfig = config[SERVICE];
 
 if (!serviceConfig) {
-  console.error(`Invalid SERVICE: ${SERVICE}. Must be 'dome' or 'archive'`);
+  console.error(
+    `Invalid SERVICE: ${SERVICE}. Must be one of: ${Object.keys(config)
+      .filter((k) => config[k] && config[k].port)
+      .join(", ")}`,
+  );
   process.exit(1);
 }
 
@@ -579,30 +583,6 @@ const proxyOptions = {
   changeOrigin: true,
   onError: proxyError,
 };
-
-// For Jarvis, rewrite all paths to /jarvis route (except Next.js assets)
-if (SERVICE === "jarvis") {
-  proxyOptions.pathRewrite = (path) => {
-    // Don't rewrite Next.js assets, API routes, or other system paths
-    if (
-      path.startsWith("/_next/") ||
-      path.startsWith("/api/") ||
-      path.startsWith("/assets/") ||
-      path.startsWith("/favicon")
-    ) {
-      return path; // Keep as-is
-    }
-    // Rewrite root to /jarvis
-    if (path === "/") {
-      return "/jarvis";
-    }
-    // Rewrite everything else to /jarvis/*
-    return `/jarvis${path}`;
-  };
-  proxyOptions.onProxyReq = (proxyReq, req) => {
-    console.log(`[Jarvis Proxy] ${req.method} ${req.path} → ${proxyReq.path}`);
-  };
-}
 
 const proxy = createProxyMiddleware(proxyOptions);
 

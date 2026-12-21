@@ -11,12 +11,6 @@
     "title": "ARCHIVE ACCESS REQUIRED",
     "serviceName": "Archive"
   },
-  "jarvis": {
-    "port": 3002,
-    "targetUrl": "http://localhost:3000",
-    "title": "ACCESS REQUIRED",
-    "serviceName": "Jarvis"
-  },
   "oauth": {
     "port": 3502,
     "targetUrl": "http://localhost:3501",
@@ -26,5 +20,11 @@
   },
   "accessCodes": ["CODE1", "CODE2", "CODE3", "CODE4"],
   "cookieSecret": "your-secret-key-here",
-  "cookieMaxAge": 86400000
+  "cookieMaxAge": 86400000,
+  "worldmonitor": {
+    "port": 8504,
+    "targetUrl": "http://localhost:3737",
+    "title": "WORLD MONITOR ACCESS REQUIRED",
+    "serviceName": "World Monitor"
+  }
 }

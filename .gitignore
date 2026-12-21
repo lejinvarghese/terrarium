@@ -3,7 +3,6 @@ TERRARIUM_MEMORY.md
 
 # Vendored companion app — its own git repo, not ours to track
 /src/landscapes/canopy/worldmonitor/
-/utils/worldmonitor
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
