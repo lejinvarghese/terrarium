@@ -193,7 +193,9 @@ export function calculateLastRun(nextRun: Date, schedule: string): Date {
  * the system, not to an agent.
  */
 export function taskScope(command: string): "canopy" | "system" {
-  return /build_prompt|worldmonitor/.test(command) ? "canopy" : "system";
+  return /build_prompt|worldmonitor|meanwhile/.test(command)
+    ? "canopy"
+    : "system";
 }
 
 /** "World Monitor" from "<emoji> World Monitor - Data Seeders". */
