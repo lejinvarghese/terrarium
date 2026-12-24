@@ -16,13 +16,6 @@ export const SERVICE_CONFIG = {
     targetPort: 8502, // Actual service port (Open Notebook)
     publicUrl: "https://archive.mutatedterrarium.com",
   },
-  jarvis: {
-    authPort: 3002, // Authentication proxy port (not currently used)
-    targetPort: 3000, // Actual Next.js app port
-  },
-  scheduler: {
-    port: 5000,
-  },
   worldmonitor: {
     // Where World Monitor answers for the person opening it; override when it is exposed elsewhere.
     url: process.env.NEXT_PUBLIC_WORLDMONITOR_URL || "http://localhost:3737",

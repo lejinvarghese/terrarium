@@ -270,3 +270,6 @@ src/authentication/config.json
 
 # Web app run mode (dev|prod), set by `dev web`
 web/.web-mode
+
+# Tool caches
+/.complexipy_cache/

@@ -35,3 +35,4 @@ next-env.d.ts
 performance-summary.json
 performance-trace.json
 test-results/
+playwright-report/
