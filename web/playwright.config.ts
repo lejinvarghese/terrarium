@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
+  // tests/components are Vitest tests (run with `npm test`), not Playwright ones
+  testIgnore: "**/components/**",
   timeout: 30000,
   expect: {
     timeout: 5000,
