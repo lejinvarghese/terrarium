@@ -35,7 +35,21 @@ source ~/.bashrc
 
 ### Dome (Web Chat)
 
-**Access:** http://localhost:8080
+**Off by default.** Dome is Open WebUI, which holds about 1.5 GB of memory. One switch controls the
+whole feature, in the repo's `.env`:
+
+```bash
+DOME_ENABLED=true    # start Dome, its auth proxy and the MCP bridge; show the Dome cell
+DOME_ENABLED=false   # or leave it unset: `dev up` skips all three; the cell shows dormant
+```
+
+Run `dev up` after changing it (a running Dome is stopped with `dev down`, or
+`tmux kill-session -t terrarium-dome`). The website reads the same file, so the Dome cell on the
+Canopy map flips between active and dormant without a rebuild. Nothing is deleted: Dome's chats and
+settings stay in `~/.open-webui`, and the code and the cell are untouched. The `dome.` hostname in
+your Cloudflare tunnel simply has nothing behind it while Dome is off.
+
+**Access (when on):** http://localhost:8080
 
 Chat with your AI bots in a web interface. Upload documents, switch between models, manage conversations.
 

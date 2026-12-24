@@ -1,3 +1,4 @@
+import { domeEnabled } from "@/utils/features";
 import { NextResponse } from "next/server";
 import * as fs from "fs";
 import * as path from "path";
@@ -55,6 +56,7 @@ export async function GET() {
   const services: Record<string, { port: number; targetPort: number | null }> =
     {};
   for (const name of PUBLIC_SERVICES) {
+    if (name === "dome" && !domeEnabled()) continue;
     const service = config[name];
     if (!service) continue;
     const targetPort = parseInt(service.targetUrl.split(":").pop() || "", 10);

@@ -68,6 +68,8 @@ Each landscape can be as vibrant as you want it to be, but for now we have **sub
 
 Your observation deck. See all minds in the swarm, chat directly, watch them work. Glass walls reveal the ecosystem within.
 
+> **Off by default.** Dome runs Open WebUI, which holds about 1.5 GB of memory. Set `DOME_ENABLED=true` in `.env` and run `dev up` to bring it back (see [Dome](docs/USAGE.md#dome-web-chat)).
+
 ### 🌉 The Portal
 
 Mobile gateway. The swarm reaches you wherever you are, bridging digital and physical worlds.

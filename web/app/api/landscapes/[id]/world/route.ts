@@ -2,8 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { landscapeDbPath, landscapeWorldFile } from "@/utils/landscapes";
 import { readFile } from "fs/promises";
 import Database from "better-sqlite3";
+import { domeEnabled } from "@/utils/features";
 
 export const dynamic = "force-dynamic";
+
+interface ServiceCell {
+  service?: string | null;
+  status?: string;
+}
+
+/** A cell whose service is switched off stays on the map, dormant and not clickable. */
+const withFeatureState = (world: { cells?: ServiceCell[] }) => {
+  if (!domeEnabled()) {
+    for (const cell of world.cells || []) {
+      if (cell.service === "dome") cell.status = "dormant";
+    }
+  }
+  return world;
+};
 
 const parseList = (raw: string | null): unknown[] => {
   try {
@@ -22,7 +38,9 @@ export async function GET(
   const worldFile = landscapeWorldFile(params.id);
   if (worldFile) {
     try {
-      return NextResponse.json(JSON.parse(await readFile(worldFile, "utf-8")));
+      return NextResponse.json(
+        withFeatureState(JSON.parse(await readFile(worldFile, "utf-8"))),
+      );
     } catch {
       return NextResponse.json({ cells: [], districts: [], proposals: [] });
     }

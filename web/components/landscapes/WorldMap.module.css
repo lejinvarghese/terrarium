@@ -89,6 +89,22 @@
   fill-opacity: 0.3;
   stroke-width: 2.4px;
 }
+/* A cell whose service is switched off: kept on the map, greyed and quiet. */
+.dormant .builtCell {
+  fill-opacity: 0.03;
+  stroke-opacity: 0.4;
+  stroke-dasharray: 2 4;
+}
+.cell.dormant:hover .builtCell {
+  fill-opacity: 0.03;
+  stroke-width: 1.5px;
+}
+.dormantArt {
+  filter: grayscale(1);
+}
+.dormant .label {
+  opacity: 0.5;
+}
 .glyph {
   fill: none;
   stroke-width: 1.1;

@@ -19,7 +19,7 @@ interface Cell {
   q: number;
   r: number;
   district: number;
-  status: "wild" | "rising" | "built";
+  status: "wild" | "rising" | "built" | "dormant";
   name: string | null;
   kind: string | null;
   purpose: string | null;
@@ -344,7 +344,7 @@ export default function WorldMap({
   const risingCount = cells.filter((c) => c.status === "rising").length;
 
   const open = (c: Cell) => {
-    if (c.status === "wild") return;
+    if (c.status === "wild" || c.status === "dormant") return;
     if (c.service && onOpenService) return onOpenService(c.service);
     const tab: Record<string, CellTab> = {
       Intercom: "messages",
@@ -425,7 +425,7 @@ export default function WorldMap({
                 key={key(c.q, c.r)}
                 className={`${styles.cell} ${wild ? styles.wild : ""} ${
                   c.status === "rising" ? styles.rising : ""
-                } ${!wild && (c.service || (c.name && ["Intercom", "Journals", "Quarks"].includes(c.name))) ? styles.link : ""}`}
+                } ${c.status === "dormant" ? styles.dormant : ""} ${!wild && c.status !== "dormant" && (c.service || (c.name && ["Intercom", "Journals", "Quarks"].includes(c.name))) ? styles.link : ""}`}
                 onMouseEnter={() => setHover(c)}
                 onMouseLeave={() => setHover(null)}
                 onClick={() => !drag.current?.moved && open(c)}
@@ -452,7 +452,16 @@ export default function WorldMap({
                     height={SIZE * 2}
                     preserveAspectRatio="xMidYMid slice"
                     clipPath={`url(#clip-${c.q}-${c.r})`}
-                    opacity={c.status === "rising" ? 0.45 : 0.9}
+                    className={
+                      c.status === "dormant" ? styles.dormantArt : undefined
+                    }
+                    opacity={
+                      c.status === "rising"
+                        ? 0.45
+                        : c.status === "dormant"
+                          ? 0.3
+                          : 0.9
+                    }
                   />
                 )}
                 {!wild && !c.image && (
@@ -537,6 +546,7 @@ export default function WorldMap({
               <div className={styles.cardMeta}>
                 {shown.kind} · {districtName(shown.district)}
                 {shown.status === "rising" ? " · rising" : ""}
+                {shown.status === "dormant" ? " · dormant" : ""}
               </div>
               <div className={styles.cardText}>{shown.purpose}</div>
               {shown.blurb && (

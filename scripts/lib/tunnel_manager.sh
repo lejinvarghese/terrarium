@@ -28,7 +28,7 @@ start_named_tunnel() {
         echo ""
         echo "  Your services are available at:"
         echo "    🌐 https://${TUNNEL_DOMAIN}"
-        echo "    🤖 https://dome.${TUNNEL_DOMAIN}"
+        service_enabled dome && echo "    🤖 https://dome.${TUNNEL_DOMAIN}"
         echo "    📚 https://archive.${TUNNEL_DOMAIN}"
         echo "    🔌 https://api.${TUNNEL_DOMAIN}"
         echo "    🌍 https://worldmonitor.${TUNNEL_DOMAIN}"

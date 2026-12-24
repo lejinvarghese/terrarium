@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/utils/auth";
 import { SERVICE_CONFIG } from "@/config/services.config";
+import { domeEnabled } from "@/utils/features";
 
 interface ServiceStatus {
   name: string;
@@ -34,13 +35,15 @@ export async function GET(request: NextRequest) {
   try {
     // Check various Terrarium services
     const services: ServiceStatus[] = [
-      {
+      { name: "Ollama", port: SERVICE_CONFIG.ollama.port, status: "unknown" },
+    ];
+    if (domeEnabled()) {
+      services.unshift({
         name: "Open WebUI",
         port: SERVICE_CONFIG.dome.targetPort,
         status: "unknown",
-      },
-      { name: "Ollama", port: SERVICE_CONFIG.ollama.port, status: "unknown" },
-    ];
+      });
+    }
 
     // Check each service
     const serviceStatuses = await Promise.all(

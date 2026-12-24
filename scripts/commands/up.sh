@@ -25,6 +25,12 @@ echo "⚙️  Starting core services."
 for service in "${SERVICES[@]}"; do
     IFS='|' read -r name session display_name command working_dir width height <<< "$service"
 
+    if ! service_enabled "$name"; then
+        # One line stands for the whole feature (Dome, its proxy and the bridge)
+        [ "$name" = "dome" ] && echo "  ✗ Dome"
+        continue
+    fi
+
     # Skip archive - we'll start it after API tunnel is ready
     # Skip web - we'll start it last after other services stabilize
     if [ "$name" = "archive" ] || [ "$name" = "web" ]; then
@@ -119,6 +125,10 @@ NOTIFY_URLS=()
 echo "🌐 Opening public portals."
 for tunnel in "${TUNNELS[@]}"; do
     IFS='|' read -r name session display_name port emoji notify <<< "$tunnel"
+
+    if [ "$name" = "dome" ] && ! service_enabled dome; then
+        continue
+    fi
 
     # Create dome tunnel first
     if [ "$name" = "dome" ]; then

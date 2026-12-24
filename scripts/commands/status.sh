@@ -24,6 +24,11 @@ echo "Services:"
 for service in "${SERVICES[@]}"; do
     IFS='|' read -r name session display_name command working_dir <<< "$service"
 
+    if ! service_enabled "$name" && ! session_exists "$session"; then
+        [ "$name" = "dome" ] && echo "  ✗ Dome"
+        continue
+    fi
+
     if session_exists "$session"; then
         echo "  ✓ $display_name"
         ANY_RUNNING=1
@@ -43,7 +48,7 @@ if is_named_tunnel_configured; then
         echo ""
         echo "  Your services are available at:"
         echo "    🌐 Web       → https://${TUNNEL_DOMAIN}"
-        echo "    🤖 Dome      → https://dome.${TUNNEL_DOMAIN}"
+        service_enabled dome && echo "    🤖 Dome      → https://dome.${TUNNEL_DOMAIN}"
         echo "    📚 Archive   → https://archive.${TUNNEL_DOMAIN}"
         echo "    🔌 API       → https://api.${TUNNEL_DOMAIN}"
         echo "    🔐 SSH       → ssh.${TUNNEL_DOMAIN}"
