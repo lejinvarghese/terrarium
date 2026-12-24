@@ -267,3 +267,6 @@ scripts/init_users.py
 
 # Auth proxy config holds access codes and the cookie secret; copy config.example.json
 src/authentication/config.json
+
+# Web app run mode (dev|prod), set by `dev web`
+web/.web-mode

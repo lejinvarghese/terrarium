@@ -25,12 +25,13 @@ export async function GET(
   if (!dbPath) {
     return NextResponse.json({ error: "Unknown landscape" }, { status: 404 });
   }
+  let db: Database.Database | undefined;
   try {
     const { searchParams } = new URL(request.url);
     const limit = parseInt(searchParams.get("limit") || "50");
     const agentId = searchParams.get("agent_id");
 
-    const db = new Database(dbPath, { readonly: true });
+    db = new Database(dbPath, { readonly: true });
 
     // Build query
     let query = `
@@ -88,8 +89,6 @@ export async function GET(
       count: number;
     }[];
 
-    db.close();
-
     return NextResponse.json({
       observations: observations.map((obs) => ({
         id: obs.id,
@@ -118,5 +117,7 @@ export async function GET(
       },
       { status: 500 },
     );
+  } finally {
+    db?.close();
   }
 }

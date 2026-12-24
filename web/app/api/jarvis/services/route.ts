@@ -25,6 +25,8 @@ async function checkService(url: string, timeout = 2000): Promise<boolean> {
   }
 }
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: NextRequest) {
   if (!isAuthenticated(request)) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });

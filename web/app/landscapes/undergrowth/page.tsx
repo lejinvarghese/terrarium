@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo } from "react";
+import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import dynamic from "next/dynamic";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -147,11 +148,7 @@ export default function UndergrowthPage() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchData, 10000);
-    return () => clearInterval(interval);
-  }, [fetchData]);
+  useVisiblePolling(fetchData, 10000);
 
   const totalToolCalls = useMemo(() => {
     return toolStats.reduce((acc, curr) => acc + curr.count, 0);

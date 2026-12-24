@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import { NODE_COLORS } from "@/components/visualizations/NetworkGraph";
 import styles from "./WorldMap.module.css";
 
@@ -153,27 +160,24 @@ export default function WorldMap({
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [wide, setWide] = useState(false);
 
-  useEffect(() => {
-    let live = true;
-    const load = async () => {
-      try {
-        const res = await fetch(`/api/landscapes/${landscape}/world`, {
-          credentials: "same-origin",
-        });
-        if (!res.ok || !live) return;
-        const data = await res.json();
-        setCells(data.cells || []);
-        setDistricts(data.districts || []);
-        setProposals(data.proposals || []);
-      } catch {}
-    };
-    load();
-    const t = setInterval(load, POLL_MS);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
+  // Only the newest request may update state, so a slow response for a previous
+  // landscape cannot overwrite the current one.
+  const requestSeq = useRef(0);
+  const loadWorld = useCallback(async () => {
+    const seq = ++requestSeq.current;
+    try {
+      const res = await fetch(`/api/landscapes/${landscape}/world`, {
+        credentials: "same-origin",
+      });
+      if (!res.ok || seq !== requestSeq.current) return;
+      const data = await res.json();
+      if (seq !== requestSeq.current) return;
+      setCells(data.cells || []);
+      setDistricts(data.districts || []);
+      setProposals(data.proposals || []);
+    } catch {}
   }, [landscape]);
+  useVisiblePolling(loadWorld, POLL_MS);
 
   const byKey = useMemo(
     () => new Map(cells.map((c) => [key(c.q, c.r), c])),

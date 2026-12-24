@@ -14,9 +14,10 @@ export async function GET(
   if (!dbPath) {
     return NextResponse.json({ error: "Unknown landscape" }, { status: 404 });
   }
+  let db: Database.Database | undefined;
   try {
     console.log(`${tag} Connecting to DB...`);
-    const db = new Database(dbPath, { readonly: true });
+    db = new Database(dbPath, { readonly: true });
     console.log(`${tag} Connected to DB`, dbPath);
 
     // Agents
@@ -113,7 +114,6 @@ export async function GET(
       // no cafe tables yet
     }
 
-    db.close();
     console.log(`${tag} Returning success`);
 
     return NextResponse.json({
@@ -128,5 +128,7 @@ export async function GET(
   } catch (error) {
     console.error("Error loading landscape data:", error);
     return NextResponse.json({ error: "Failed to load data" }, { status: 500 });
+  } finally {
+    db?.close();
   }
 }

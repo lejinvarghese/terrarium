@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/utils/auth";
 import si from "systeminformation";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: NextRequest) {
   if (!isAuthenticated(request)) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });

@@ -10,13 +10,18 @@ interface ServiceConfig {
 }
 
 interface Config {
-  dome: ServiceConfig;
-  archive: ServiceConfig;
-  jarvis: ServiceConfig;
+  dome?: ServiceConfig;
+  archive?: ServiceConfig;
+  worldmonitor?: ServiceConfig;
   accessCodes: string[];
   cookieSecret: string;
   cookieMaxAge: number;
 }
+
+// Read at request time, never prerendered at build time
+export const dynamic = "force-dynamic";
+
+const PUBLIC_SERVICES = ["dome", "archive", "worldmonitor"] as const;
 
 // Read config from centralized location
 function getConfig(): Config | null {
@@ -47,24 +52,16 @@ export async function GET() {
   }
 
   // Return public config (exclude sensitive data like accessCodes and cookieSecret)
-  return NextResponse.json({
-    services: {
-      dome: {
-        port: config.dome.port,
-        targetPort: parseInt(config.dome.targetUrl.split(":").pop() || "8080"),
-      },
-      archive: {
-        port: config.archive.port,
-        targetPort: parseInt(
-          config.archive.targetUrl.split(":").pop() || "8502",
-        ),
-      },
-      jarvis: {
-        port: config.jarvis.port,
-        targetPort: parseInt(
-          config.jarvis.targetUrl.split(":").pop() || "3000",
-        ),
-      },
-    },
-  });
+  const services: Record<string, { port: number; targetPort: number | null }> =
+    {};
+  for (const name of PUBLIC_SERVICES) {
+    const service = config[name];
+    if (!service) continue;
+    const targetPort = parseInt(service.targetUrl.split(":").pop() || "", 10);
+    services[name] = {
+      port: service.port,
+      targetPort: Number.isNaN(targetPort) ? null : targetPort,
+    };
+  }
+  return NextResponse.json({ services });
 }

@@ -28,6 +28,7 @@ show_help() {
     echo "  reachy <subcommand>      - Talk through Reachy (say <text>, emote <name>, status)"
     echo "  landscapes <subcommand>  - Manage landscapes (list, status)"
     echo "  meanwhile                - Launch Matrix-style terminal screensaver with live news"
+    echo "  web <dev|prod|status>    - Switch the web app between hot-reload dev and production (default prod)"
     echo "  monitor                  - Attach to World Monitor's live container logs (started automatically by 'dev up')"
     echo ""
     echo "Available services:"
@@ -88,6 +89,10 @@ case "$1" in
         ;;
     monitor)
         "$COMMANDS_DIR/attach.sh" monitor
+        ;;
+    web)
+        shift
+        "$COMMANDS_DIR/web.sh" "$@"
         ;;
     *)
         show_help
