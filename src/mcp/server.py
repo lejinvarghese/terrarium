@@ -22,6 +22,7 @@ from telegram import Bot  # noqa: E402
 
 from src.core.activity import record as seen  # noqa: E402
 from src.engine import memory_store, user_db  # noqa: E402
+from src.mcp.flavor_graph import read_flavor_graph  # noqa: E402
 from src.mcp.goodreads_scraper import GoodreadsScraper  # noqa: E402
 from src.mcp.letterboxd_scraper import LetterboxdScraper  # noqa: E402
 from src.portals.reachy import client as reachy  # noqa: E402
@@ -778,6 +779,22 @@ async def get_my_messages(
         }
     except Exception as e:
         return {"error": f"Failed to get messages: {str(e)}"}
+
+
+@mcp.tool()
+async def get_flavor_graph(dataset: str = "ingredients", ingredient: str | None = None) -> dict:
+    """Read raw flavour-graph data from the mise project
+
+    Args:
+        dataset: "ingredients" (FlavorDB molecule lists per ingredient) or
+            "key_odorants" (researched key aroma compounds per ingredient)
+        ingredient: Name to look up (exact match first, then partial; up to 5 records).
+            Omit to list the available ingredient names.
+
+    Returns:
+        Raw records, or an "error" message if the mise data isn't available.
+    """
+    return read_flavor_graph(dataset, ingredient)
 
 
 @mcp.resource("memory://profile/main")
