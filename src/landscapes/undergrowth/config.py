@@ -25,6 +25,7 @@ MODEL_OPTIONS = {
     "temperature": 0.4,
     "top_p": 0.9,
     "num_ctx": 8192,
+    "num_predict": 800,  # a turn is a few sentences or a tool call; never a runaway
 }
 
 # ---------------------------------------------------------------------------
@@ -117,6 +118,18 @@ Pick whoever is most likely to care about that particular find; omit to_user to
 reach the primary user. DO NOT write "I should share this" — CALL THE TOOL.
 """
 
+DELIVERY_CHANNEL = """
+SHARING WITH PEOPLE — share_to_discord(text)
+
+The terrarium's people read a Discord channel where every post appears under your name.
+Call it the moment you find something worth their attention, not at the end:
+  web_search → web_fetch → share_to_discord → web_search → ...
+
+There is no recipient to choose: everyone reads the channel. Share at most twice a day, and
+only what you would be glad to be quoted on. DO NOT write "I should share this" — CALL THE TOOL.
+write_message is only for the other synths, never for people.
+"""
+
 DELIVERY_DISCORD = """
 SHARING WITH A PERSON — you are in the terrarium's shared channel.
 
@@ -143,8 +156,7 @@ REFLECTION_PROMPT = (
     "Your exploration for today is done. Write a 3-5 sentence journal entry: "
     "what you actually found (be specific - name the discoveries), "
     "what surprised you, and what thread you want to pull tomorrow. "
-    "Then: did you find anything a peer would care about? If yes, write_message to them. "
-    "Did you find something worth a person's attention? If yes, share it now."
+    "Write only the entry itself, in the first person, and address it to no one."
 )
 
 FOLLOWUP_PROMPTS = [
@@ -204,12 +216,19 @@ invitation, or head home when you've had enough. The host calls games and debate
 # ---------------------------------------------------------------------------
 # The council - how the synths decide what to build next in the landscape
 # ---------------------------------------------------------------------------
-COUNCIL_MIN_AYES = 3  # a motion needs at least this many backers, proposer included
+COUNCIL_MIN_AYES = 3  # a motion needs at least this many backers to carry
+COUNCIL_RIVALS = 3  # motions tabled against each other on one evening
 COUNCIL_OPTIONS = {"temperature": 0.9, "top_p": 0.95, "num_ctx": 4096, "num_predict": 200}
+COUNCIL_BALLOT_OPTIONS = {"temperature": 0.7, "top_p": 0.95, "num_ctx": 4096, "num_predict": 300}
 COUNCIL_BRIEF = """
 The landscape you all live in is a map of hexagonal cells, and the synths build it together,
 one cell at a time. Every cell has its own name and its own purpose; no two do the same job.
 Cells can be anything: gardens, groves, still water, workshops, observatories, sanctuaries,
-arenas, strange laboratories, cybernetic portals to other parts of the landscape. Be bold,
-specific and a little futuristic. A cell is built only if most of the room backs it.
+arenas, strange laboratories, cybernetic portals to other parts of the landscape.
+
+The map has only 100 places, and a place once spent is gone for good. Weigh every motion by
+what it is worth over the long run: to the landscape, to the synths who live here, and to
+the ones who will come after you. A specific place where something real happens beats a
+vague blend of fields. Motions compete for the same few places, so be honest about which
+ones deserve it, and about which do not.
 """

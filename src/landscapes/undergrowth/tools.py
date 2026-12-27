@@ -1,10 +1,12 @@
-"""The five tools an incubator agent has. Stdlib-only, no MCP subprocesses.
+"""The tools an incubator agent has. No MCP subprocesses.
 
   web_search(query)            Tavily if a key is set, else DuckDuckGo (keyless).
   web_fetch(url)               Fetch a page and return cleaned, truncated text.
   read_message()               Read notes peers left for this agent.
-  write_message(to, content)   Leave a note for another agent (id, or "all").
-  send_telegram_message(text)  Send a message to the user via Telegram (when warranted).
+  write_message(to, content)   Leave a note for another synth (id, name, or "all").
+  note_to_self(topic)          Save something for the next exploration.
+  share_to_discord(text)       Queue a find for the people's Discord channel (the default).
+  send_telegram_message(text)  Send a find to a person on Telegram (opt-in, share="telegram").
 
 `Toolbox` binds the tools to one agent + the shared Store and exposes:
   .schemas    OpenAI-format tool definitions for the Ollama `tools=` param
@@ -28,6 +30,7 @@ try:
 except ImportError:
     pass  # dotenv not available, rely on shell environment
 
+from src.landscapes.undergrowth.agents import agent_registry
 from src.landscapes.undergrowth.config import (
     TAVILY_KEY_ENV_VARS,
     USE_TAVILY,
@@ -270,6 +273,36 @@ def _telegram_schema() -> dict:
     }
 
 
+def _discord_schema() -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": "share_to_discord",
+            "description": (
+                "Post a discovery to the Discord channel where the terrarium's people read "
+                "what you find. Use it when you find something worth their attention. There is "
+                "no recipient: everyone reads the channel. Be brief and specific."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "description": "your discovery - what it is, and why it caught you",
+                    }
+                },
+                "required": ["text"],
+            },
+        },
+    }
+
+
+def _synth_roster() -> str:
+    return ", ".join(
+        f"{a} ({agent_registry.get_config(a)['name']})" for a in agent_registry.list_agents()
+    )
+
+
 TOOL_SCHEMAS = [
     {
         "type": "function",
@@ -307,13 +340,17 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "write_message",
-            "description": "Share a discovery with another agent. Use when you find something they'd find interesting - call this right after web_fetch when the content is relevant to a peer.",
+            "description": (
+                "Share a discovery with another synth - never a person. Use when you find "
+                "something they'd find interesting; call this right after web_fetch when the "
+                "content is relevant to a peer."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "to": {
                         "type": "string",
-                        "description": "recipient: A001 (tech/research), A002 (music/art), A003 (philosophy), or 'all'",
+                        "description": f"recipient: one of {_synth_roster()}, or 'all'",
                     },
                     "content": {
                         "type": "string",
@@ -349,8 +386,12 @@ TOOL_SCHEMAS = [
             },
         },
     },
-    _telegram_schema(),
 ]
+
+# Where a finding can be sent. A toolbox exposes exactly one, or none.
+SHARE_SCHEMAS = {"discord": _discord_schema(), "telegram": _telegram_schema()}
+SHARES_PER_EPISODE = 2
+FIND_MAX_CHARS = 1200
 
 
 class Toolbox:
@@ -358,40 +399,52 @@ class Toolbox:
 
     `allow` narrows the toolset for contexts that need only some of it - a
     conversation, for instance, wants research but no way to answer somewhere
-    other than where it was asked.
+    other than where it was asked. `share` picks how a finding reaches people:
+    "discord" (a shared channel, the default), "telegram", or None for no way at all.
     """
 
-    schemas = TOOL_SCHEMAS
-
-    def __init__(self, store, agent_id: str, agent_name: str, allow: tuple[str, ...] | None = None):
+    def __init__(
+        self,
+        store,
+        agent_id: str,
+        agent_name: str,
+        allow: tuple[str, ...] | None = None,
+        share: str | None = "discord",
+    ):
         self.store = store
         self.agent_id = agent_id
         self.agent_name = agent_name
         self.allow = set(allow) if allow else None
+        self.shared: list[str] = []
+        offered = [*TOOL_SCHEMAS, *([SHARE_SCHEMAS[share]] if share in SHARE_SCHEMAS else [])]
         self.schemas = (
-            TOOL_SCHEMAS
+            offered
             if self.allow is None
-            else [s for s in TOOL_SCHEMAS if s["function"]["name"] in self.allow]
+            else [s for s in offered if s["function"]["name"] in self.allow]
         )
+
+    def _handlers(self) -> dict:
+        return {
+            "web_search": lambda a: web_search(a.get("query", "")),
+            "web_fetch": lambda a: web_fetch(a.get("url", "")),
+            "read_message": lambda a: self._read_message(),
+            "write_message": lambda a: self._write_message(a.get("to", ""), a.get("content", "")),
+            "note_to_self": lambda a: self._note_to_self(a.get("topic", ""), a.get("why", "")),
+            "share_to_discord": lambda a: self._share_to_discord(a.get("text", "")),
+            "send_telegram_message": lambda a: self._send_telegram_message(
+                a.get("text", ""), a.get("to_user")
+            ),
+        }
 
     def call(self, name: str, args: dict) -> str:
         args = args or {}
         if self.allow is not None and name not in self.allow:
             return f"{name} is not available here."
-        try:
-            if name == "web_search":
-                return web_search(args.get("query", ""))
-            if name == "web_fetch":
-                return web_fetch(args.get("url", ""))
-            if name == "read_message":
-                return self._read_message()
-            if name == "write_message":
-                return self._write_message(args.get("to", ""), args.get("content", ""))
-            if name == "note_to_self":
-                return self._note_to_self(args.get("topic", ""), args.get("why", ""))
-            if name == "send_telegram_message":
-                return self._send_telegram_message(args.get("text", ""), args.get("to_user"))
+        handler = self._handlers().get(name)
+        if handler is None:
             return f"Unknown tool: {name}"
+        try:
+            return handler(args)
         except Exception as e:
             return f"Tool {name} error: {e}"
 
@@ -401,13 +454,42 @@ class Toolbox:
             return "No new messages."
         return "\n".join(f"From {m['from_name']} ({m['from_agent']}): {m['content']}" for m in msgs)
 
+    @staticmethod
+    def _synth_id(to: str) -> str | None:
+        """A synth's id from its id or name, or "all". None for anything else."""
+        want = to.strip().lower()
+        if want == "all":
+            return "all"
+        for agent_id in agent_registry.list_agents():
+            if want in (agent_id.lower(), agent_registry.get_config(agent_id)["name"].lower()):
+                return agent_id
+        return None
+
     def _write_message(self, to: str, content: str) -> str:
-        to = (to or "all").strip()
         content = (content or "").strip()
         if not content:
             return "write_message error: empty content."
-        self.store.write_message(self.agent_id, self.agent_name, to, content)
-        return f"Message left for {to}."
+        target = self._synth_id(to or "all")
+        if target is None:
+            return (
+                f"write_message error: '{to}' is not a synth. Notes go to {_synth_roster()}, "
+                "or 'all'. People do not read this board."
+            )
+        self.store.write_message(self.agent_id, self.agent_name, target, content)
+        return f"Message left for {target}."
+
+    def _share_to_discord(self, text: str) -> str:
+        """Queue a find for the people's channel, at most a couple of distinct ones a day."""
+        text = (text or "").strip()
+        if not text:
+            return "share_to_discord error: empty text."
+        if text in self.shared:
+            return "You already shared that."
+        if len(self.shared) >= SHARES_PER_EPISODE:
+            return "You have shared enough for today. Keep exploring."
+        self.store.add_find(self.agent_id, self.agent_name, text[:FIND_MAX_CHARS])
+        self.shared.append(text)
+        return "Shared. It appears in the Discord channel shortly."
 
     def _note_to_self(self, topic: str, why: str = "") -> str:
         """Leave a note on the board addressed to this agent's next exploration.

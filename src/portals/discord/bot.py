@@ -26,6 +26,7 @@ from src.portals.core.claude_engine import ClaudeEngine
 from src.portals.core.personas import color, display_name
 from src.portals.core.session_manager import SessionManager
 from src.portals.discord import status
+from src.portals.discord.finds import FindsRelay
 from src.portals.discord.personas import Voices, chunk
 from src.portals.discord.quarks import Mirror
 from src.portals.discord.roles import Roster
@@ -43,6 +44,7 @@ SESSION_EXPIRY_HOURS = int(os.getenv("SESSION_EXPIRY_HOURS", "24"))
 # on their next scheduled run instead.
 BROADCAST_TO_SYNTHS = ("synths", "incubator")
 MIRROR_QUARKS = os.getenv("DISCORD_CAFE_MIRROR", "1") != "0"
+RELAY_FINDS = os.getenv("DISCORD_FINDS_RELAY", "1") != "0"
 INCUBATOR_LOCK = asyncio.Semaphore(1)  # one small model, one GPU
 
 # An agent's reply is the channel message, so the other portals stay shut for the turn
@@ -63,6 +65,7 @@ engine = ClaudeEngine(working_dir=WORKING_DIR)
 sessions = SessionManager(db_path=DB_PATH)
 voices = Voices()
 mirror = Mirror(voices)
+finds = FindsRelay(voices)
 roster = Roster()
 guard = Guard(ledger=sessions)
 
@@ -305,6 +308,10 @@ async def on_ready() -> None:
         await mirror.start(client.guilds)
         client.loop.create_task(mirror.run())
 
+    if RELAY_FINDS and client.guilds and not finds.channels:
+        await finds.start(client.guilds)
+        client.loop.create_task(finds.run())
+
     if not client.guilds:
         click.secho("⚠️  Not in any server - re-invite the bot", fg="yellow", bold=True)
 
@@ -320,8 +327,8 @@ async def on_message(message: discord.Message) -> None:
     if agent is None and message.author.bot:
         return
 
-    if agent is not None and message.channel.id in mirror.channel_ids:
-        return  # the evening being replayed, not people calling on each other
+    if agent is not None and message.channel.id in mirror.channel_ids | finds.channel_ids:
+        return  # the evening or a find being relayed, not people calling on each other
 
     if agent is None:
         guard.reset_hops(message.channel.id)

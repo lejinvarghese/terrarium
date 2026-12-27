@@ -6,6 +6,8 @@ One SQLite database holds everything worth observing:
   - messages   the shared board agents use to leave notes for each other
   - journal    the one carry-over summary each agent writes at the end of a day
                (this is what "continue where you left off" reads the next day)
+  - finds      discoveries a synth shared with people, waiting for the Discord portal to
+               post them (the incubator never talks to Discord itself)
 
 Every event is ALSO appended to a per-day JSONL file for easy tailing/analysis.
 """
@@ -57,6 +59,14 @@ CREATE TABLE IF NOT EXISTS journal (
     summary     TEXT,
     ts          TEXT,
     PRIMARY KEY (agent_id, day)
+);
+CREATE TABLE IF NOT EXISTS finds (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    agent_id    TEXT,
+    agent_name  TEXT,
+    content     TEXT,
+    ts          TEXT,
+    posted      INTEGER DEFAULT 0
 );
 """
 
@@ -204,6 +214,26 @@ class Store:
         return [dict(r) for r in reversed(rows)]
 
     # -- journal (daily carry-over memory) ----------------------------------
+    def add_find(self, agent_id: str, agent_name: str, content: str) -> int:
+        """Queue a discovery for the people's channel."""
+        cur = self.conn.execute(
+            "INSERT INTO finds (agent_id, agent_name, content, ts) VALUES (?,?,?,?)",
+            (agent_id, agent_name, content, _now()),
+        )
+        self.conn.commit()
+        self._jsonl({"event": "find", "agent_id": agent_id, "content": content})
+        return cur.lastrowid
+
+    def unposted_finds(self, limit: int = 10) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT * FROM finds WHERE posted=0 ORDER BY id LIMIT ?", (limit,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def mark_find_posted(self, find_id: int) -> None:
+        self.conn.execute("UPDATE finds SET posted=1 WHERE id=?", (find_id,))
+        self.conn.commit()
+
     def set_journal(self, agent_id, day, summary) -> None:
         self.conn.execute(
             "INSERT INTO journal (agent_id, day, summary, ts) VALUES (?,?,?,?) "

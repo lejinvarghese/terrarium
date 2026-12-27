@@ -5,7 +5,8 @@ Three independent layers, assembled per call:
   identity   who the agent is - temperament, interests, voice. Always present.
              Names no tools and no people, so it travels anywhere.
   task       what it is doing right now: a daily exploration, or a conversation.
-  delivery   where its output goes - Telegram, a Discord channel, or nowhere.
+  delivery   where its output goes - the finds channel, Telegram, a live Discord
+             conversation, or nowhere.
              Appended only when there is somewhere for a finding to land.
 
 `compose()` is the only way a system prompt is built. Adding a surface means
@@ -18,6 +19,7 @@ from src.landscapes.undergrowth.config import (
     CAFE_NAME,
     CONVERSATION_BRIEF,
     COUNCIL_BRIEF,
+    DELIVERY_CHANNEL,
     DELIVERY_DISCORD,
     DELIVERY_TELEGRAM,
     LANDSCAPE_INSTRUCTIONS,
@@ -30,6 +32,7 @@ CAFE = "cafe"
 COUNCIL = "council"
 
 DELIVERY = {
+    "channel": DELIVERY_CHANNEL,
     "telegram": DELIVERY_TELEGRAM,
     "discord": DELIVERY_DISCORD,
     None: "",
@@ -53,7 +56,8 @@ def compose(cfg: dict, task: str = CHAT, delivery: str | None = None, extra: str
     Args:
         cfg: the agent's persona config
         task: EXPLORE for a daily episode, CHAT for a conversation, CAFE for the evening
-        delivery: "telegram", "discord", or None when the reply is the output
+        delivery: "channel" (finds posted to Discord), "telegram", "discord" (a live
+            conversation there), or None when the reply is the output
         extra: anything context-specific, e.g. who else is in the room
     """
     layers = [cfg["identity"], *_task_layer(cfg, task), DELIVERY.get(delivery, ""), extra]

@@ -77,3 +77,30 @@ def test_finished_evenings_are_not_replayed_when_the_mirror_starts(tmp_path):
 def test_synths_come_from_the_registry():
     names = synths.roster()
     assert names["lyra"] == "A007" and len(names) == len(synths.profiles())
+
+
+class _Voices:
+    def __init__(self):
+        self.said = []
+
+    async def speak(self, persona, content, channel):
+        self.said.append((persona, content, channel))
+
+
+def test_finds_are_spoken_in_the_synths_own_name_and_marked_posted(tmp_path):
+    import asyncio
+
+    from src.landscapes.undergrowth.store import Store
+    from src.portals.discord.finds import FindsRelay
+
+    path = tmp_path / "f.db"
+    seed = Store(path, tmp_path / "logs")
+    seed.add_find("A002", "Aria", "a dark ambient label")
+    seed.close()
+
+    voices = _Voices()
+    relay = FindsRelay(voices, lambda: Store(path, tmp_path / "logs"))
+    relay.channels = ["#finds"]
+    assert asyncio.run(relay.pump()) == 1
+    assert voices.said == [("aria", "a dark ambient label", "#finds")]
+    assert asyncio.run(relay.pump()) == 0  # nothing posted twice

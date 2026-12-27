@@ -6,7 +6,7 @@ One `run_episode` == one agent's exploration for one day:
   1. Load carry-over: yesterday's journal entry + unread notes from peers.
   2. Pick a goal (persona interests, with epsilon-random tangents).
   3. Loop `steps` model turns; each turn the model may call tools
-     (web_search / web_fetch / read_message / write_message), resolved over
+     (web_search / web_fetch / read_message / write_message / share_to_discord), resolved over
      up to MAX_TOOL_ROUNDS rounds.
   4. Write a private journal entry — the ONE thing tomorrow's self remembers.
 
@@ -54,7 +54,7 @@ def _peer_roster(agent_id: str) -> str:
     return "\n".join(peers) if peers else "  (you are the only agent so far)"
 
 
-def _build_system_prompt(cfg: dict, delivery: str | None = "telegram") -> str:
+def _build_system_prompt(cfg: dict, delivery: str | None = "channel") -> str:
     """Identity + exploration drive + tools + wherever findings are sent."""
     peers = (
         "OTHER AGENTS IN THE UNDERGROWTH (leave them notes with write_message):\n"
@@ -106,6 +106,7 @@ def _as_message_dict(msg) -> dict:
 
 
 CONVERSE_TOOLS = ("web_search", "web_fetch", "note_to_self")
+SHARE_FOR = {"channel": "discord", "telegram": "telegram"}  # delivery layer -> share tool
 CHAT_MEMORY_TURNS = 6
 
 
@@ -320,9 +321,13 @@ def run_episode(
     model_name: str = MODEL_NAME,
     store: Store | None = None,
     verbose: bool = True,
-    delivery: str | None = "telegram",
+    delivery: str | None = "channel",
 ) -> dict:
-    """Run one daily exploration episode for an agent. Returns a summary dict."""
+    """Run one daily exploration episode for an agent. Returns a summary dict.
+
+    `delivery` says how a find reaches people: "channel" posts to the Discord finds
+    channel, "telegram" messages a person, None shares nowhere.
+    """
     cfg = agent_registry.get_config(agent_id)
     owns_store = store is None
     store = store or Store()
@@ -335,7 +340,7 @@ def run_episode(
 
     carry = store.last_journal(agent_id, before_day=day) or store.last_journal(agent_id)
     inbox = store.read_messages(agent_id, mark_read=True)
-    toolbox = Toolbox(store, agent_id, cfg["name"])
+    toolbox = Toolbox(store, agent_id, cfg["name"], share=SHARE_FOR.get(delivery))
 
     if verbose:
         _announce(cfg, agent_id, model_name, objective, carry, inbox)

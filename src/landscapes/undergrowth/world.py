@@ -132,12 +132,15 @@ CREATE TABLE IF NOT EXISTS world_proposals (
     purpose    TEXT,
     blurb      TEXT,
     near       TEXT,
-    votes      TEXT,            -- JSON list of {agent, vote, reason}
+    votes      TEXT,            -- JSON list of {agent, vote, reason}: who ended up behind this motion
     outcome    TEXT,            -- carried | rejected | void
     cell_q     INTEGER,
-    cell_r     INTEGER
+    cell_r     INTEGER,
+    rivals     TEXT,            -- JSON list of the motions it was tabled against
+    ballots    TEXT             -- JSON list of {agent, ranking, objection, reason}
 );
 """
+PROPOSAL_COLUMNS = {"rivals": "TEXT", "ballots": "TEXT"}  # added after the first release
 
 
 # --------------------------------------------------------------------------- #
@@ -213,10 +216,18 @@ class World:
         self.store = store
         self.conn = store.conn
         self.conn.executescript(WORLD_SCHEMA)
+        self._migrate()
         self.conn.commit()
         self._seed()
         self._found()
         self._name_districts()
+
+    def _migrate(self) -> None:
+        """Bring a map written by an older version up to the current columns."""
+        have = {row[1] for row in self.conn.execute("PRAGMA table_info(world_proposals)")}
+        for column, kind in PROPOSAL_COLUMNS.items():
+            if column not in have:
+                self.conn.execute(f"ALTER TABLE world_proposals ADD COLUMN {column} {kind}")
 
     def _name_districts(self) -> None:
         self.conn.executemany(
@@ -259,6 +270,10 @@ class World:
 
     def settled(self) -> list[dict]:
         return [c for c in self.cells() if c["status"] != "wild"]
+
+    def slots_left(self) -> int:
+        """Places on the map still unspent, rising cells included as spent."""
+        return len(self.cells()) - len(self.settled())
 
     def frontier(self) -> list[dict]:
         """Wild cells touching somewhere already settled: the only places to build."""
@@ -307,10 +322,20 @@ class World:
             frontier = beside or frontier
         return min(frontier, key=lambda c: _centre_distance(c["q"], c["r"]))
 
-    def record(self, session_id: int, day: str, motion: dict, votes: list[dict], outcome: str):
+    def record(
+        self,
+        session_id: int,
+        day: str,
+        motion: dict,
+        votes: list[dict],
+        outcome: str,
+        rivals: list[dict] | None = None,
+        ballots: list[dict] | None = None,
+    ):
         cur = self.conn.execute(
             "INSERT OR REPLACE INTO world_proposals (session_id, day, proposer, name, kind, "
-            "purpose, blurb, near, votes, outcome) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "purpose, blurb, near, votes, outcome, rivals, ballots) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 session_id,
                 day,
@@ -322,6 +347,8 @@ class World:
                 motion.get("near"),
                 json.dumps(votes),
                 outcome,
+                json.dumps(rivals or []),
+                json.dumps(ballots or []),
             ),
         )
         self.conn.commit()

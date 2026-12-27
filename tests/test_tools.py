@@ -1,0 +1,100 @@
+"""What an exploring synth can reach: notes go to synths, finds go to the Discord channel."""
+
+import pytest
+
+from src.landscapes.undergrowth import prompts
+from src.landscapes.undergrowth.agents import agent_registry
+from src.landscapes.undergrowth.config import MODEL_OPTIONS, REFLECTION_PROMPT
+from src.landscapes.undergrowth.store import Store
+from src.landscapes.undergrowth.tools import Toolbox
+
+
+class Board:
+    def __init__(self):
+        self.notes = []
+        self.finds = []
+
+    def add_find(self, agent_id, agent_name, content):
+        self.finds.append((agent_id, agent_name, content))
+
+    def write_message(self, from_agent, from_name, to_agent, content):
+        self.notes.append((from_agent, to_agent, content))
+
+
+@pytest.fixture
+def board():
+    return Board()
+
+
+def names(box):
+    return {s["function"]["name"] for s in box.schemas}
+
+
+def test_finds_go_to_discord_by_default_and_telegram_only_on_request(board):
+    assert "share_to_discord" in names(Toolbox(board, "A001", "Atlas"))
+    assert "send_telegram_message" not in names(Toolbox(board, "A001", "Atlas"))
+    assert "send_telegram_message" in names(Toolbox(board, "A001", "Atlas", share="telegram"))
+    assert not names(Toolbox(board, "A001", "Atlas", share=None)) & {
+        "share_to_discord",
+        "send_telegram_message",
+    }
+
+
+def test_a_conversation_cannot_share_anywhere_else(board):
+    box = Toolbox(board, "A001", "Atlas", allow=("web_search",))
+    assert names(box) == {"web_search"}
+    assert "not available" in box.call("share_to_discord", {"text": "hi"})
+
+
+@pytest.mark.parametrize("to", ["A002", "a002", "Aria", "all"])
+def test_notes_reach_a_synth_by_id_or_name(board, to):
+    result = Toolbox(board, "A001", "Atlas").call("write_message", {"to": to, "content": "look"})
+    assert result.startswith("Message left")
+    assert board.notes[0][1] in {"A002", "all"}
+
+
+@pytest.mark.parametrize("to", ["Danieliele (main)", "danielle", "main", "Ardis (danielle)", ""])
+def test_notes_to_people_are_refused_and_say_who_can_be_written_to(board, to):
+    result = Toolbox(board, "A001", "Atlas").call(
+        "write_message", {"to": to or "x", "content": "hi"}
+    )
+    assert "not a synth" in result and "A001 (Atlas)" in result
+    assert board.notes == []
+
+
+def test_a_find_is_queued_once_and_only_a_couple_a_day(board):
+    box = Toolbox(board, "A001", "Atlas")
+    assert box.call("share_to_discord", {"text": "fusion record"}).startswith("Shared")
+    assert "already" in box.call("share_to_discord", {"text": "fusion record"})
+    assert box.call("share_to_discord", {"text": "a second find"}).startswith("Shared")
+    assert "enough" in box.call("share_to_discord", {"text": "a third find"})
+    assert board.finds == [
+        ("A001", "Atlas", "fusion record"),
+        ("A001", "Atlas", "a second find"),
+    ]
+
+
+def test_an_empty_find_is_refused(board):
+    assert "empty" in Toolbox(board, "A001", "Atlas").call("share_to_discord", {"text": "  "})
+    assert board.finds == []
+
+
+def test_finds_wait_in_the_store_until_the_portal_posts_them(tmp_path):
+    store = Store(tmp_path / "f.db", tmp_path / "logs")
+    first = store.add_find("A002", "Aria", "a dark ambient label")
+    store.add_find("A001", "Atlas", "a fusion record")
+    assert [f["agent_name"] for f in store.unposted_finds()] == ["Aria", "Atlas"]
+    store.mark_find_posted(first)
+    assert [f["agent_name"] for f in store.unposted_finds()] == ["Atlas"]
+    store.close()
+
+
+def test_the_journal_asks_for_no_message_and_every_turn_is_capped():
+    assert "share it now" not in REFLECTION_PROMPT and "write_message" not in REFLECTION_PROMPT
+    assert MODEL_OPTIONS["num_predict"] <= 1000
+
+
+def test_the_exploring_prompt_points_finds_at_the_channel():
+    cfg = agent_registry.get_config("A001")
+    text = prompts.compose(cfg, task=prompts.EXPLORE, delivery="channel")
+    assert "share_to_discord" in text and "never for people" in text
