@@ -10,6 +10,15 @@ const nextConfig = {
   },
   // Retired URLs keep working: /incubator is the synths' dashboard at
   // /landscapes/undergrowth, /undergrowth is replaced by the landscapes index
+  // Cell pictures painted after the server started are not in the static file
+  // list, so they fall through to the route that reads them from disk
+  async rewrites() {
+    return {
+      fallback: [
+        { source: "/assets/cells/:file", destination: "/api/cell-art/:file" },
+      ],
+    };
+  },
   async redirects() {
     return [
       {
