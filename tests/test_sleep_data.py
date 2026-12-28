@@ -50,6 +50,13 @@ def test_recipients_become_plain_ids(to):
     )
 
 
+def test_a_note_to_every_other_synth_is_a_note_to_all():
+    everyone = "A001, A002, A003, A004, A006, A007"
+    name, args = clean_args("A005", "write_message", {"to": everyone, "content": NOTE})
+    assert args["to"] == "all"
+    assert clean_args("A005", "write_message", {"to": "A001, A002", "content": NOTE}) is None
+
+
 @pytest.mark.parametrize("to", ["main", "Quarks (cafe)", "Aria (A004)", "danielle", "A005"])
 def test_notes_to_nobody_or_oneself_are_not_learned(to):
     assert clean_args("A005", "write_message", {"to": to, "content": NOTE}) is None

@@ -27,8 +27,29 @@ def installed() -> set[str]:
     return {m.model for m in ollama.list().models}
 
 
+FETCH = "import sys; from huggingface_hub import hf_hub_download as get; print(get(*sys.argv[1:]))"
+
+
+def _run_in_training_env(*args: str) -> str:
+    done = subprocess.run([str(TRAIN_PYTHON), *args], capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(f"{args[0]}: {done.stderr.strip()[-400:]}")
+    return done.stdout.strip()
+
+
+def ensure_weights(base: BaseModel) -> None:
+    """The language half of the training weights, cut out once."""
+    if base.slim and not Path(base.weights).exists():
+        script = str(Path(__file__).with_name("slim.py"))
+        _run_in_training_env(script, base.hf, *base.slim, base.weights)
+
+
 def _modelfile(base: BaseModel) -> str:
     """The base's own Modelfile, less what a synth has no use for."""
+    if base.ollama.endswith(".gguf"):
+        repo, file = base.ollama.rsplit("/", 1)
+        found = _run_in_training_env("-c", FETCH, repo, file)
+        return f"FROM {found}\nTEMPLATE {{{{ .Prompt }}}}\nRENDERER {base.speaks}\nPARSER {base.speaks}\n"
     source = re.split(r"^LICENSE ", ollama.show(base.ollama).modelfile, maxsplit=1, flags=re.M)[0]
     weights = re.findall(r"^FROM .+$", source, re.M)[0]
     if base.text_only:

@@ -350,7 +350,8 @@ TOOL_SCHEMAS = [
                 "properties": {
                     "to": {
                         "type": "string",
-                        "description": f"recipient: one of {_synth_roster()}, or 'all'",
+                        "description": f"one recipient: {_synth_roster()}, or 'all' for everyone",
+                        "enum": [*agent_registry.list_agents(), "all"],
                     },
                     "content": {
                         "type": "string",
@@ -499,18 +500,29 @@ class Toolbox:
                 return agent_id
         return None
 
+    @staticmethod
+    def _synth_ids(to: str, sender: str) -> list[str]:
+        """Everyone a recipient names, one or several. Empty when any of them is not a synth."""
+        parts = [p for p in re.split(r"\s*(?:[,;&]|\band\b)\s*", to) if p.strip()]
+        found = {Toolbox._synth_id(p) for p in parts}
+        everyone = {a for a in agent_registry.list_agents() if a != sender}
+        if None in found:
+            return []
+        return ["all"] if "all" in found or everyone <= found else sorted(found)
+
     def _write_message(self, to: str, content: str) -> str:
         content = (content or "").strip()
         if not content:
             return "write_message error: empty content."
-        target = self._synth_id(to or "all")
-        if target is None:
+        targets = self._synth_ids(to or "all", self.agent_id)
+        if not targets:
             return (
                 f"write_message error: '{to}' is not a synth. Notes go to {_synth_roster()}, "
                 "or 'all'. People do not read this board."
             )
-        self.store.write_message(self.agent_id, self.agent_name, target, content)
-        return f"Message left for {target}."
+        for target in targets:
+            self.store.write_message(self.agent_id, self.agent_name, target, content)
+        return f"Message left for {', '.join(targets)}."
 
     def _share_to_discord(self, text: str) -> str:
         """Queue a find for the people's channel, at most a couple of distinct ones a day."""

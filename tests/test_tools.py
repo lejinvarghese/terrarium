@@ -7,6 +7,7 @@ import pytest
 from src.landscapes.undergrowth import prompts, tools
 from src.landscapes.undergrowth.agents import agent_registry
 from src.landscapes.undergrowth.config import MODEL_OPTIONS, REFLECTION_PROMPT
+from src.landscapes.undergrowth.explore import _build_kickoff
 from src.landscapes.undergrowth.store import Store
 from src.landscapes.undergrowth.tools import Toolbox
 
@@ -147,3 +148,19 @@ def test_every_prompt_says_where_home_is():
     for task in (prompts.EXPLORE, prompts.CHAT, prompts.CAFE, prompts.WANDER):
         text = prompts.compose(cfg, task=task)
         assert "Quarks" in text and "Lyra the historian" in text and "Aero the" not in text
+
+
+def test_a_note_can_name_several_synths(tmp_path):
+    store = Store(tmp_path / "m.db", tmp_path / "logs")
+    box = tools.Toolbox(store, "A005", "Aero")
+    several = {"to": "Atlas, A002 and Lyra (A007)", "content": "Bees vote with dances."}
+    assert box.call("write_message", several) == "Message left for A001, A002, A007."
+    assert "not a synth" in box.call("write_message", {"to": "Atlas, Bob", "content": "Hm."})
+    assert [m["from_name"] for m in store.read_messages("A007", mark_read=False)] == ["Aero"]
+
+
+def test_the_day_opens_and_closes_on_its_own_goal():
+    carry = {"day": "2026-12-20", "summary": "HMAC all day."}
+    text = _build_kickoff("Explore glaciers", carry, [])
+    assert text.startswith("Today's exploration goal: Explore glaciers")
+    assert text.rindex("Explore glaciers") > text.index("HMAC all day.")

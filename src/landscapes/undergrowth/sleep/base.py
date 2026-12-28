@@ -20,12 +20,15 @@ MLP = ("gate_proj", "up_proj", "down_proj")
 @dataclass(frozen=True)
 class BaseModel:
     key: str  # short name, used in paths and Ollama tags
-    ollama: str  # the model as pulled from Ollama
+    ollama: str  # the model as pulled from Ollama, or "repo/file.gguf" on Hugging Face
     hf: str  # the same weights on Hugging Face, for training
     turn_start: str  # what every turn of a conversation opens with
     reply_start: str  # what the synth's own turns open with
     eos: str  # what ends an assistant turn
     doc_end: str  # what ends a plain document
+    bos: str = ""  # what the runner puts before everything, unasked
+    speaks: str = ""  # Ollama's name for its chat format, for a file that does not say
+    slim: tuple[str, str] | None = None  # (weight prefix, architecture) of its language half
     template_fix: tuple[str, str] | None = None  # (old, new) in Ollama's template
     text_only: bool = False  # leave out the part that reads pictures, to save its memory
     parameters: tuple[str, ...] = ()  # Ollama defaults to set, beyond those each call passes
@@ -36,12 +39,17 @@ class BaseModel:
     targets: tuple[str, ...] = (*ATTENTION, *MLP)
 
     @property
+    def weights(self) -> str:
+        """What the trainer loads: the published weights, or their language half on disk."""
+        return str(SLEEP_DIR / "bases" / self.key) if self.slim else self.hf
+
+    @property
     def tag(self) -> str:
         """The base as the synths run it, with its template corrected."""
         return f"synth-base:{self.key}"
 
     def as_dict(self) -> dict:
-        return asdict(self)
+        return {**asdict(self), "weights": self.weights}
 
 
 BASES = {
@@ -68,6 +76,20 @@ BASES = {
         max_tokens=2800,
         # Three layers in four use linear attention, whose projections have their own names.
         targets=(*ATTENTION, *MLP, "in_proj_qkv", "out_proj"),
+    ),
+    "lfm2.5-3b": BaseModel(
+        key="lfm2.5-3b",
+        ollama="LiquidAI/LFM2.5-VL-3B-GGUF/LFM2.5-VL-3B-Q4_K_M.gguf",
+        hf="LiquidAI/LFM2.5-VL-3B",
+        turn_start="<|im_start|>",
+        reply_start="<|im_start|>assistant\n",
+        eos="<|im_end|>",
+        doc_end="<|im_end|>",
+        bos="<|startoftext|>",
+        speaks="lfm2",
+        slim=("model.language_model.", "Lfm2ForCausalLM"),
+        # Most layers are short convolutions, with a projection on either side.
+        targets=("q_proj", "k_proj", "v_proj", "out_proj", "in_proj", "w1", "w2", "w3"),
     ),
 }
 DEFAULT_BASE = "qwen2.5-3b"

@@ -83,7 +83,7 @@ def _build_kickoff(
     if carry:
         parts.append(
             f'\nYesterday ({carry["day"]}) you wrote in your journal:\n"{carry["summary"]}"\n'
-            "Continue from there — build on it, don't start over."
+            "Build on it where it connects, but today's goal comes first."
         )
     if evening:
         parts.append(
@@ -102,7 +102,9 @@ def _build_kickoff(
         parts.append(f"\nNotes waiting for you:\n{notes}")
     if told:
         parts.append(conversations.as_background(told))
-    parts.append("\nBegin exploring now. Reach for a tool on your very first move.")
+    parts.append(
+        f"\nBegin now, with today's goal: {objective}. Reach for a tool on your very first move."
+    )
     return "\n".join(parts)
 
 

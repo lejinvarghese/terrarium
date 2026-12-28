@@ -59,7 +59,8 @@ def clean_args(agent_id: str, name: str, args: dict) -> tuple[str, dict] | None:
     if not complete or not _presentable(name, args):
         return None
     if "to" in args:
-        args["to"] = Toolbox._synth_id(args["to"])
+        found = Toolbox._synth_ids(args["to"], agent_id)
+        args["to"] = found[0] if len(found) == 1 else None
     return None if args.get("to", "all") in (None, agent_id) else (name, args)
 
 

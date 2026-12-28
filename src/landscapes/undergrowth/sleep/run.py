@@ -97,6 +97,7 @@ def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, 
     folder.mkdir(parents=True, exist_ok=True)
 
     serve.ensure_base(base)
+    serve.ensure_weights(base)
     _gather(agent_id, base, folder)
     report = _train(base, folder, steps, minutes, offload)
     _say("training", {k: v for k, v in report.items() if k != "log"})

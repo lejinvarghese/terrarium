@@ -33,10 +33,14 @@ from transformers.integrations import sdpa_attention  # noqa: E402
 SLICE = 96  # tokens scored at once
 
 
-def load_rows(path: Path, tok, max_tokens: int) -> tuple[list[dict], list[dict], int]:
+def load_rows(
+    path: Path, tok, max_tokens: int, bos: str = ""
+) -> tuple[list[dict], list[dict], int]:
     train, held, skipped = [], [], 0
     for line in path.open():
         row = json.loads(line)
+        opening = "prompt" if row["prompt"] else "completion"
+        row[opening] = bos + row[opening].removeprefix(bos)
         prompt = tok(row["prompt"], add_special_tokens=False)["input_ids"]
         reply = tok(row["completion"], add_special_tokens=False)["input_ids"]
         if len(prompt) + len(reply) > max_tokens:
@@ -85,7 +89,7 @@ def load_model(cfg: dict):
         bnb_4bit_compute_dtype=torch.float16,
     )
     model = AutoModelForCausalLM.from_pretrained(
-        cfg["hf"], quantization_config=quant, device_map={"": 0}, dtype=torch.float16
+        cfg["weights"], quantization_config=quant, device_map={"": 0}, dtype=torch.float16
     )
     model.config.use_cache = False
     ready_to_train(model)
@@ -241,8 +245,8 @@ def main() -> None:
     args = arguments()
     leave_with_parent()
     torch.manual_seed(0)
-    tok = AutoTokenizer.from_pretrained(args.base["hf"])
-    train, held, skipped = load_rows(args.data, tok, args.base["max_tokens"])
+    tok = AutoTokenizer.from_pretrained(args.base["weights"])
+    train, held, skipped = load_rows(args.data, tok, args.base["max_tokens"], args.base["bos"])
     print(f"{len(train)} train, {len(held)} held, {skipped} too long", flush=True)
 
     args.steps = args.steps or math.ceil(len(train) / args.accumulate)
