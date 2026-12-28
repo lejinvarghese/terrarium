@@ -29,6 +29,7 @@ from src.landscapes.undergrowth.agents import agent_registry
 from src.landscapes.undergrowth.config import DEFAULT_EPISODE_STEPS, MODEL_NAME
 from src.landscapes.undergrowth.explore import run_episode
 from src.landscapes.undergrowth.store import Store
+from src.landscapes.undergrowth.wander import run_wander
 
 LOG_PATH = Path(__file__).parent / "incubate.log"
 _stop = False
@@ -38,6 +39,19 @@ def _handle_stop(signum, frame):
     global _stop
     logging.info("signal %s received — will stop after current agent", signum)
     _stop = True
+
+
+def _wander(store: Store, model: str) -> None:
+    """The synths walk their map once they have explored. Never allowed to break a cycle."""
+    if _stop:
+        return
+    try:
+        result = run_wander(store, model=model, stopped=lambda: _stop)
+        logging.info(
+            "wander done: %d walks · %d meetings", len(result["walks"]), len(result["meetings"])
+        )
+    except Exception as e:
+        logging.error("wander failed: %s", e, exc_info=True)
 
 
 def run_cycle(steps: int, model: str) -> None:
@@ -62,6 +76,7 @@ def run_cycle(steps: int, model: str) -> None:
                 )
             except Exception as e:
                 logging.error("[%s] episode failed: %s", agent_id, e, exc_info=True)
+        _wander(store, model)
     finally:
         store.close()
 

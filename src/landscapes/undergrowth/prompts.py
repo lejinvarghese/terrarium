@@ -24,12 +24,14 @@ from src.landscapes.undergrowth.config import (
     DELIVERY_TELEGRAM,
     LANDSCAPE_INSTRUCTIONS,
     TOOL_INSTRUCTIONS,
+    WANDER_BRIEF,
 )
 
 EXPLORE = "explore"
 CHAT = "chat"
 CAFE = "cafe"
 COUNCIL = "council"
+WANDER = "wander"
 
 DELIVERY = {
     "channel": DELIVERY_CHANNEL,
@@ -45,6 +47,8 @@ def _task_layer(cfg: dict, task: str) -> list[str]:
         return [cfg["drive"], LANDSCAPE_INSTRUCTIONS, TOOL_INSTRUCTIONS]
     if task == CAFE:
         return [CAFE_BRIEF.format(cafe=CAFE_NAME, host=CAFE_HOST)]
+    if task == WANDER:
+        return [WANDER_BRIEF, TOOL_INSTRUCTIONS]
     if task == COUNCIL:
         return [COUNCIL_BRIEF]
     return [CONVERSATION_BRIEF]

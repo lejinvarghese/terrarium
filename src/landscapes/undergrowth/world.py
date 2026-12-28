@@ -18,8 +18,8 @@ import json
 import math
 import re
 
-from src.landscapes.undergrowth.cafe_store import CafeStore
 from src.landscapes.undergrowth.config import CAFE_NAME
+from src.landscapes.undergrowth.store import Store
 
 CELL_COUNT = 100
 DIRECTIONS = [(1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1)]
@@ -212,7 +212,7 @@ def slug(name: str) -> str:
 # The map
 # --------------------------------------------------------------------------- #
 class World:
-    def __init__(self, store: CafeStore):
+    def __init__(self, store: Store):
         self.store = store
         self.conn = store.conn
         self.conn.executescript(WORLD_SCHEMA)

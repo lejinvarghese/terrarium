@@ -29,6 +29,13 @@ interface Cell {
   founded: string | null;
   /** The substation a click opens, for landscapes whose cells are services. */
   service?: string | null;
+  /** What walking the map has left here, for landscapes whose synths visit. */
+  visits?: {
+    recent: number;
+    regulars: { agent: string; n: number }[];
+    here: string[];
+    guestbook: { agent: string; day: string; trace: string }[];
+  };
 }
 interface Vote {
   agent: string;
@@ -552,6 +559,21 @@ export default function WorldMap({
               {shown.blurb && (
                 <div className={styles.cardDim}>{shown.blurb}</div>
               )}
+              {shown.visits && shown.founded !== "origin" && (
+                <div className={styles.cardDim}>
+                  {shown.visits.recent} visit
+                  {shown.visits.recent === 1 ? "" : "s"} this month
+                  {shown.visits.regulars.length > 0 &&
+                    ` · regulars: ${shown.visits.regulars.map((r) => r.agent).join(", ")}`}
+                  {shown.visits.here.length > 0 &&
+                    ` · here today: ${shown.visits.here.join(", ")}`}
+                </div>
+              )}
+              {shown.visits?.guestbook.map((g) => (
+                <div key={`${g.day}-${g.agent}`} className={styles.cardDim}>
+                  “{g.trace}” — {g.agent}, {g.day}
+                </div>
+              ))}
               <div className={styles.cardMeta}>
                 {shown.founders.length > 0
                   ? shown.founders.map((f) => (

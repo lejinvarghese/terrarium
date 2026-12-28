@@ -31,6 +31,7 @@ from src.portals.discord.personas import Voices, chunk
 from src.portals.discord.quarks import Mirror
 from src.portals.discord.roles import Roster
 from src.portals.discord.router import Guard, parse_mention
+from src.portals.discord.wander import WanderRelay
 
 load_dotenv(Path(__file__).parent.parent.parent.parent / ".env")
 
@@ -45,6 +46,7 @@ SESSION_EXPIRY_HOURS = int(os.getenv("SESSION_EXPIRY_HOURS", "24"))
 BROADCAST_TO_SYNTHS = ("synths", "incubator")
 MIRROR_QUARKS = os.getenv("DISCORD_CAFE_MIRROR", "1") != "0"
 RELAY_FINDS = os.getenv("DISCORD_FINDS_RELAY", "1") != "0"
+RELAY_WANDER = os.getenv("DISCORD_WANDER_RELAY", "1") != "0"
 INCUBATOR_LOCK = asyncio.Semaphore(1)  # one small model, one GPU
 
 # An agent's reply is the channel message, so the other portals stay shut for the turn
@@ -66,6 +68,7 @@ sessions = SessionManager(db_path=DB_PATH)
 voices = Voices()
 mirror = Mirror(voices)
 finds = FindsRelay(voices)
+wander = WanderRelay(voices)
 roster = Roster()
 guard = Guard(ledger=sessions)
 
@@ -312,6 +315,10 @@ async def on_ready() -> None:
         await finds.start(client.guilds)
         client.loop.create_task(finds.run())
 
+    if RELAY_WANDER and client.guilds and not wander.channels:
+        await wander.start(client.guilds)
+        client.loop.create_task(wander.run())
+
     if not client.guilds:
         click.secho("⚠️  Not in any server - re-invite the bot", fg="yellow", bold=True)
 
@@ -327,8 +334,14 @@ async def on_message(message: discord.Message) -> None:
     if agent is None and message.author.bot:
         return
 
-    if agent is not None and message.channel.id in mirror.channel_ids | finds.channel_ids:
-        return  # the evening or a find being relayed, not people calling on each other
+    relayed = mirror.channel_ids | finds.channel_ids | wander.channel_ids
+    if agent is not None and message.channel.id in relayed:
+        return  # the evening, a find or a walk being relayed, not people calling on each other
+
+    if agent is None and message.channel.id in wander.channel_ids:
+        await asyncio.to_thread(wander.hear, message.author.display_name, message.content)
+        await message.add_reaction("👂")
+        return  # the synths in the scene hear it on their next line
 
     if agent is None:
         guard.reset_hops(message.channel.id)

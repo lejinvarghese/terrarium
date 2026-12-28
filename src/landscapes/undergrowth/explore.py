@@ -36,6 +36,7 @@ from src.landscapes.undergrowth.config import (
 )
 from src.landscapes.undergrowth.store import Store
 from src.landscapes.undergrowth.tools import Toolbox
+from src.landscapes.undergrowth.visits import HOME, Visits
 
 
 def _chat(**kwargs):
@@ -74,6 +75,7 @@ def _build_kickoff(
     inbox: list[dict],
     evening: dict | None = None,
     told: list[str] | None = None,
+    walked: dict | None = None,
 ) -> str:
     parts = [f"Today's exploration goal: {objective}"]
     if carry:
@@ -84,6 +86,12 @@ def _build_kickoff(
     if evening:
         parts.append(
             f'\nLast evening ({evening["day"]}) at the cafe you took away:\n"{evening["summary"]}"'
+        )
+    if walked and walked.get("reflection"):
+        where = "at home" if walked["place"] == HOME else f"at {walked['place']}"
+        parts.append(
+            f'\nOn your last walk ({walked["day"]}), {where}, you took away:\n'
+            f'"{walked["reflection"]}"'
         )
     if inbox:
         notes = "\n".join(
@@ -356,6 +364,7 @@ def run_episode(
                 inbox,
                 store.last_cafe_memory(agent_id),
                 conversations.told_recently(agent_id),
+                Visits(store.conn).last(agent_id),
             ),
         },
     ]

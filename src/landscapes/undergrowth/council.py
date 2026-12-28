@@ -17,6 +17,7 @@ import logging
 import random
 import re
 from collections.abc import Callable
+from datetime import date
 
 from src.landscapes.undergrowth import prompts
 from src.landscapes.undergrowth.agents import agent_registry
@@ -27,6 +28,7 @@ from src.landscapes.undergrowth.config import (
     COUNCIL_OPTIONS,
     COUNCIL_RIVALS,
 )
+from src.landscapes.undergrowth.visits import DORMANT_DAYS, Visits
 from src.landscapes.undergrowth.world import CELL_COUNT, KINDS, World, alike, slug
 
 log = logging.getLogger("council")
@@ -116,9 +118,24 @@ class Council:
         built = "\n".join(f"- {c['name']}: {_clip(c['purpose'], 70)}" for c in self.world.settled())
         left = self.world.slots_left()
         return (
-            f"What the landscape already has:\n{built}\n"
+            f"What the landscape already has:\n{built}\n{self._usage_notes()}"
             f"Places left on the map: {left} of {CELL_COUNT}. Each one spent is gone for good."
         )
+
+    def _usage_notes(self) -> str:
+        """How much each built cell is actually visited, and which have gone quiet."""
+        today = date.today().isoformat()
+        visits = Visits(self.world.conn)
+        used = visits.usage(today)
+        cells = [c for c in self.world.settled() if c["founded"] != "origin"]
+        if not cells:
+            return ""
+        counts = ", ".join(f"{c['name']} {used.get(c['name'], 0)}" for c in cells)
+        asleep = [c["name"] for c in visits.dormant(self.world.cells(), today)]
+        out = f"Visits in the last {DORMANT_DAYS} days: {counts}.\n"
+        if asleep:
+            out += f"Dormant, with no visitor in {DORMANT_DAYS} days: {', '.join(asleep)}.\n"
+        return out
 
     def _declined(self) -> str:
         lost: list[str] = []

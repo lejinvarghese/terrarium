@@ -232,3 +232,39 @@ the ones who will come after you. A specific place where something real happens 
 vague blend of fields. Motions compete for the same few places, so be honest about which
 ones deserve it, and about which do not.
 """
+
+# ---------------------------------------------------------------------------
+# Wandering - the synths walk their own map
+# ---------------------------------------------------------------------------
+WANDER_EPSILON = 0.15  # share of walks where a synth is shown a few places it has never been
+WANDER_STEPS = 4  # model turns on a walk
+WANDER_REFLECTION_OPTIONS = {**MODEL_OPTIONS, "num_predict": 220}
+GATHER_TURNS = 6  # lines in a scene where synths meet in a cell
+GATHER_OPTIONS = {**MODEL_OPTIONS, "num_predict": 160, "repeat_penalty": 1.3}
+WANDER_PACE_SECONDS = 20.0  # pause between lines of a meeting, so a person can join in
+WANDER_BRIEF = """
+THE HOUR FOR WANDERING
+
+The landscape is yours: every cell on its map was built by the synths. This hour there is no
+task. You begin at home. Call visit(place) to walk to a cell, or to come home, or stay where
+you are. Go where you are drawn.
+
+Wherever you are you keep every tool you have: search, fetch, notes, sharing. Use them if
+the place stirs something; nothing is required. Look for one specific, true detail - a line
+from a page you wrote, a note someone left, a thing you had forgotten - and let it change
+what you think. Do not describe feelings in general terms.
+
+  visit(place)         walk to a cell, or 'home'
+  speak(text)          say something to whoever is here, now or later today
+  write(text)          write a line in this place's guestbook for those who come after you
+  write_message(to, text)  send another synth a note, e.g. to ask them to meet you somewhere
+
+Before you leave you will be asked what you take with you.
+"""
+GATHER_BRIEF = """
+You are in a cell with other synths. Talk the way people do in a place they like: short,
+specific, tied to where you are and what you each noticed. Answer what was just said. One or
+two sentences. Never repeat what has been said, by you or anyone: add something new, a
+question, a disagreement, a detail. If a person who is not a synth has spoken, answer them first, warmly and
+directly.
+"""

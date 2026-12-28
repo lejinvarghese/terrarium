@@ -410,13 +410,19 @@ class Toolbox:
         agent_name: str,
         allow: tuple[str, ...] | None = None,
         share: str | None = "discord",
+        extra=None,
     ):
         self.store = store
         self.agent_id = agent_id
         self.agent_name = agent_name
         self.allow = set(allow) if allow else None
         self.shared: list[str] = []
-        offered = [*TOOL_SCHEMAS, *([SHARE_SCHEMAS[share]] if share in SHARE_SCHEMAS else [])]
+        self.extra = extra  # more tools a context brings: .schemas and .handlers()
+        offered = [
+            *TOOL_SCHEMAS,
+            *([SHARE_SCHEMAS[share]] if share in SHARE_SCHEMAS else []),
+            *(extra.schemas if extra else []),
+        ]
         self.schemas = (
             offered
             if self.allow is None
@@ -424,7 +430,7 @@ class Toolbox:
         )
 
     def _handlers(self) -> dict:
-        return {
+        own = {
             "web_search": lambda a: web_search(a.get("query", "")),
             "web_fetch": lambda a: web_fetch(a.get("url", "")),
             "read_message": lambda a: self._read_message(),
@@ -435,6 +441,7 @@ class Toolbox:
                 a.get("text", ""), a.get("to_user")
             ),
         }
+        return {**own, **(self.extra.handlers() if self.extra else {})}
 
     def call(self, name: str, args: dict) -> str:
         args = args or {}

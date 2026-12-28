@@ -29,6 +29,86 @@ const parseList = (raw: string | null): unknown[] => {
   }
 };
 
+const DORMANT_DAYS = 30;
+
+interface Trace {
+  agent: string;
+  day: string;
+  trace: string;
+}
+interface CellVisits {
+  recent: number;
+  regulars: { agent: string; n: number }[];
+  here: string[];
+  guestbook: Trace[];
+}
+interface MapCell {
+  name: string | null;
+  status: string;
+  founded: string | null;
+  visits?: CellVisits;
+}
+
+/**
+ * What walking the map has left on each cell: recent visits, regulars, who is there today and
+ * the latest guestbook lines. A built cell no one has visited for a month turns dormant. A map
+ * written before visits existed has none of this, and is returned untouched.
+ */
+const withVisits = (db: Database.Database, cells: MapCell[]) => {
+  let rows: { place: string; agent_name: string; day: string; trace: string }[];
+  try {
+    rows = db
+      .prepare(
+        `SELECT place, agent_name, day, trace FROM world_visits ORDER BY id`,
+      )
+      .all() as typeof rows;
+  } catch (error) {
+    if (error instanceof Error && /no such table/i.test(error.message)) return;
+    throw error;
+  }
+  const today = new Date().toLocaleDateString("sv-SE");
+  const since = new Date(
+    Date.now() - DORMANT_DAYS * 86400000,
+  ).toLocaleDateString("sv-SE");
+  const byPlace = new Map<string, typeof rows>();
+  for (const r of rows)
+    byPlace.set(r.place, [...(byPlace.get(r.place) || []), r]);
+
+  for (const cell of cells) {
+    const visits = (cell.name && byPlace.get(cell.name)) || [];
+    const tally = new Map<string, number>();
+    for (const v of visits)
+      tally.set(v.agent_name, (tally.get(v.agent_name) || 0) + 1);
+    cell.visits = {
+      recent: visits.filter((v) => v.day > since).length,
+      regulars: [...tally.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([agent, n]) => ({ agent, n })),
+      here: [
+        ...new Set(
+          visits.filter((v) => v.day === today).map((v) => v.agent_name),
+        ),
+      ],
+      guestbook: visits
+        .filter((v) => v.trace)
+        .slice(-3)
+        .reverse()
+        .map((v) => ({ agent: v.agent_name, day: v.day, trace: v.trace })),
+    };
+    const last = visits.length ? visits[visits.length - 1].day : "";
+    const latest = last > (cell.founded || "") ? last : cell.founded || "";
+    if (
+      cell.status === "built" &&
+      cell.founded &&
+      cell.founded !== "origin" &&
+      latest <= since
+    ) {
+      cell.status = "dormant";
+    }
+  }
+};
+
 /** The landscape map: every cell slot, the districts, and the council's recent motions. */
 export async function GET(
   _request: NextRequest,
@@ -62,6 +142,7 @@ export async function GET(
         )
         .all() as { founders: string | null }[]
     ).map((c) => ({ ...c, founders: parseList(c.founders) }));
+    withVisits(db, cells as unknown as MapCell[]);
 
     const districts = db
       .prepare(`SELECT id, name FROM world_districts ORDER BY id`)
