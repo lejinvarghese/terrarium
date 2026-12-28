@@ -76,11 +76,25 @@ def _test(agent_id: str, base: BaseModel, tag: str, folder) -> list[str]:
     (folder / "eval.json").write_text(
         json.dumps({"before": before, "after": after}, indent=2, ensure_ascii=False)
     )
-    _quiz(agent_id, base, tag, folder)
-    return harm(after, before)
+    known = _quiz(agent_id, base, tag, folder)
+    worse = harm(after, before)
+    _remember(agent_id, tag, {"plain": _numbers(before), "lora": _numbers(after)}, known, worse)
+    return worse
 
 
-def _quiz(agent_id: str, base: BaseModel, tag: str, folder) -> None:
+def _numbers(result: dict) -> dict:
+    day = {k: v for k, v in result["rehearsal"].items() if k != "log"}
+    return {"score": result["score"], **day}
+
+
+def _remember(agent_id: str, tag: str, scores: dict, known: dict, worse: list[str]) -> None:
+    """One line a night in the synth's history, to follow its progress over months."""
+    line = {"night": date.today().isoformat(), "tag": tag, **scores, "quiz": known, "worse": worse}
+    with (SLEEP_DIR / agent_id / "history.jsonl").open("a") as fh:
+        fh.write(json.dumps(line) + "\n")
+
+
+def _quiz(agent_id: str, base: BaseModel, tag: str, folder) -> dict:
     """What the synth knows of its world: base and context, then LoRA and context."""
     plain, tuned = quiz(agent_id, base.tag), quiz(agent_id, tag)
     (folder / "quiz.md").write_text(side_by_side(plain, tuned))
@@ -88,6 +102,7 @@ def _quiz(agent_id: str, base: BaseModel, tag: str, folder) -> None:
         json.dumps({"base": plain, "lora": tuned}, indent=2, ensure_ascii=False)
     )
     _say("quiz", f"base {plain['score']:.0%}, with LoRA {tuned['score']:.0%} (see quiz.md)")
+    return {"plain": plain["score"], "lora": tuned["score"]}
 
 
 def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, wake: bool) -> None:

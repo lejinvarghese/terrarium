@@ -110,6 +110,18 @@ def test_only_clear_harm_holds_a_lora_back(new, worse):
     assert harm(new, result()) == worse
 
 
+def test_each_night_adds_a_line_to_the_history(monkeypatch, tmp_path):
+    monkeypatch.setattr(run, "SLEEP_DIR", tmp_path)
+    (tmp_path / "A005").mkdir()
+    night = result()
+    night["rehearsal"]["log"] = ["long"]
+    for _ in range(2):
+        run._remember("A005", TAG, {"lora": run._numbers(night)}, {"lora": 0.2}, [])
+    lines = (tmp_path / "A005" / "history.jsonl").read_text().splitlines()
+    first = json.loads(lines[0])
+    assert len(lines) == 2 and first["lora"]["score"] == 0.7 and "log" not in first["lora"]
+
+
 def test_a_rehearsal_plays_back_past_pages_and_counts_repeats(tmp_path):
     store = Store(tmp_path / "s.db", tmp_path / "logs")
     ep = store.start_episode("A001", "Atlas", "x")

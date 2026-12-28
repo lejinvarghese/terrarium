@@ -146,7 +146,7 @@ def arguments() -> argparse.Namespace:
         "--steps", type=int, help="optimizer steps; one pass over the data if not given"
     )
     ap.add_argument("--accumulate", type=int, default=4)
-    ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--clip", type=float, default=0.5)
     ap.add_argument("--minutes", type=float, default=30, help="stop training after this long")
     ap.add_argument("--offload", action="store_true", help="keep activations in CPU memory")
