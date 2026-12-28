@@ -52,7 +52,8 @@ def _brief(result: dict) -> str:
     day = result["rehearsal"]
     return (
         f"{result['score']:.0%} ({kinds}) · whole days: {day['calls']} calls, "
-        f"{day['repeat_rate']:.0%} repeated, {day['prose_rate']:.0%} typed as prose"
+        f"{day['repeat_rate']:.0%} repeated, {day['prose_rate']:.0%} typed as prose, "
+        f"{day['on_goal']} of {len(day['log'])} began with the goal"
     )
 
 
@@ -64,10 +65,11 @@ def _gather(agent_id: str, base: BaseModel, folder) -> None:
     render_file(base, examples, folder / "rendered.jsonl")
 
 
-def _test(agent_id: str, tag: str, folder) -> bool:
+def _test(agent_id: str, base: BaseModel, tag: str, folder) -> bool:
     """Whether the new model is at least as good as what the synth runs on now."""
-    current = registry.load().get(agent_id, {}).get("tag")
-    old = current if current and current != tag else BASES[DEFAULT_BASE].tag
+    current = registry.load().get(agent_id, {})
+    same = current.get("base") == base.key and current["tag"] != tag
+    old = current["tag"] if same else base.tag
     cases = scenarios(agent_id)
     before, after = ({**evaluate(m, cases), "rehearsal": rehearse(agent_id, m)} for m in (old, tag))
     _say("before", _brief(before))
@@ -75,23 +77,23 @@ def _test(agent_id: str, tag: str, folder) -> bool:
     (folder / "eval.json").write_text(
         json.dumps({"before": before, "after": after}, indent=2, ensure_ascii=False)
     )
-    _quiz(agent_id, tag, folder)
+    _quiz(agent_id, base, tag, folder)
     return passes(after, before)
 
 
-def _quiz(agent_id: str, tag: str, folder) -> None:
+def _quiz(agent_id: str, base: BaseModel, tag: str, folder) -> None:
     """What the synth knows of its world: base and context, then LoRA and context."""
-    base, tuned = quiz(agent_id, BASES[DEFAULT_BASE].tag), quiz(agent_id, tag)
-    (folder / "quiz.md").write_text(side_by_side(base, tuned))
+    plain, tuned = quiz(agent_id, base.tag), quiz(agent_id, tag)
+    (folder / "quiz.md").write_text(side_by_side(plain, tuned))
     (folder / "quiz.json").write_text(
-        json.dumps({"base": base, "lora": tuned}, indent=2, ensure_ascii=False)
+        json.dumps({"base": plain, "lora": tuned}, indent=2, ensure_ascii=False)
     )
-    _say("quiz", f"base {base['score']:.0%}, with LoRA {tuned['score']:.0%} (see quiz.md)")
+    _say("quiz", f"base {plain['score']:.0%}, with LoRA {tuned['score']:.0%} (see quiz.md)")
 
 
-def night(agent_id: str, steps: int, minutes: float, offload: bool, wake: bool) -> bool:
-    base, today = BASES[DEFAULT_BASE], date.today().isoformat()
-    folder = SLEEP_DIR / agent_id / today
+def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, wake: bool) -> bool:
+    today = date.today().isoformat()
+    folder = SLEEP_DIR / agent_id / f"{today}-{base.key}"
     folder.mkdir(parents=True, exist_ok=True)
 
     serve.ensure_base(base)
@@ -101,7 +103,7 @@ def night(agent_id: str, steps: int, minutes: float, offload: bool, wake: bool) 
     tag = serve.register(agent_id, base, today, folder / "adapter")
     _say("registered", tag)
 
-    wakes = _test(agent_id, tag, folder) and wake
+    wakes = _test(agent_id, base, tag, folder) and wake
     if wakes:
         registry.attach(agent_id, today, tag, base.key)
         serve.prune(agent_id)
@@ -111,12 +113,14 @@ def night(agent_id: str, steps: int, minutes: float, offload: bool, wake: bool) 
 
 @click.command()
 @click.option("--agent", type=click.Choice(agent_registry.list_agents()), required=True)
+@click.option("--base", type=click.Choice(list(BASES)), default=DEFAULT_BASE)
 @click.option("--steps", type=int, help="Optimizer steps; one pass over the data if not given.")
 @click.option("--minutes", default=30.0, help="Stop training after this long.")
 @click.option("--offload/--no-offload", default=True, help="Keep activations in CPU memory.")
 @click.option("--wake/--no-wake", default=True, help="Attach the LoRA if it passes.")
-def main(agent, steps, minutes, offload, wake):
-    night(agent, steps, minutes, offload, wake)
+def main(agent, base, steps, minutes, offload, wake):
+    """Synths keep running on the default base: a LoRA for another one is only tried out."""
+    night(agent, BASES[base], steps, minutes, offload, wake and base == DEFAULT_BASE)
 
 
 if __name__ == "__main__":

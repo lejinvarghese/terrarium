@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from src.landscapes.undergrowth import prompts
+from src.landscapes.undergrowth import prompts, tools
 from src.landscapes.undergrowth.agents import agent_registry
 from src.landscapes.undergrowth.config import MODEL_OPTIONS, REFLECTION_PROMPT
 from src.landscapes.undergrowth.store import Store
@@ -127,3 +127,20 @@ def test_the_exploring_prompt_points_finds_at_the_channel():
     cfg = agent_registry.get_config("A001")
     text = prompts.compose(cfg, task=prompts.EXPLORE, delivery="channel")
     assert "share_to_discord" in text and "never for people" in text
+
+
+def test_an_exact_repeat_is_turned_away_without_running(tmp_path, monkeypatch):
+    ran = []
+    monkeypatch.setattr(tools, "web_search", lambda q: ran.append(q) or "results")
+    box = tools.Toolbox(Store(tmp_path / "r.db", tmp_path / "logs"), "A005", "Aero")
+    assert box.call("web_search", {"query": "Swarms"}) == "results"
+    assert box.call("web_search", {"query": "swarms"}) == tools.REPEATED["web_search"]
+    assert box.call("web_search", {"query": "bees"}) == "results"
+    assert ran == ["Swarms", "bees"]
+
+
+def test_every_prompt_says_where_home_is():
+    cfg = agent_registry.get_config("A005")
+    for task in (prompts.EXPLORE, prompts.CHAT, prompts.CAFE, prompts.WANDER):
+        text = prompts.compose(cfg, task=task)
+        assert "Quarks" in text and "Lyra the historian" in text and "Aero the" not in text

@@ -1,9 +1,10 @@
 """System prompts, composed from context rather than baked into personas.
 
-Three independent layers, assembled per call:
+Independent layers, assembled per call:
 
   identity   who the agent is - temperament, interests, voice. Always present.
              Names no tools and no people, so it travels anywhere.
+  home       where it lives and with whom, in a few lines. Always present.
   task       what it is doing right now: a daily exploration, or a conversation.
   delivery   where its output goes - the finds channel, Telegram, a live Discord
              conversation, or nowhere.
@@ -13,6 +14,7 @@ Three independent layers, assembled per call:
 adding a delivery block, not editing three personas.
 """
 
+from src.landscapes.undergrowth.agents import agent_registry
 from src.landscapes.undergrowth.config import (
     CAFE_BRIEF,
     CAFE_HOST,
@@ -22,6 +24,7 @@ from src.landscapes.undergrowth.config import (
     DELIVERY_CHANNEL,
     DELIVERY_DISCORD,
     DELIVERY_TELEGRAM,
+    LANDSCAPE_DISPLAY_NAME,
     LANDSCAPE_INSTRUCTIONS,
     TOOL_INSTRUCTIONS,
     WANDER_BRIEF,
@@ -39,6 +42,17 @@ DELIVERY = {
     "discord": DELIVERY_DISCORD,
     None: "",
 }
+
+
+def _home(cfg: dict) -> str:
+    """The world an agent lives in, so it never has to guess at it."""
+    others = [agent_registry.get_config(a) for a in agent_registry.list_agents()]
+    named = ", ".join(f"{c['name']} the {c['archetype']}" for c in others if c["id"] != cfg["id"])
+    return (
+        f"You are one of the synths who live in {LANDSCAPE_DISPLAY_NAME}, a landscape you all "
+        f"build together. The others are {named}. In the evenings you meet at {CAFE_NAME}, the "
+        f"bar that {CAFE_HOST} tends."
+    )
 
 
 def _task_layer(cfg: dict, task: str) -> list[str]:
@@ -64,5 +78,11 @@ def compose(cfg: dict, task: str = CHAT, delivery: str | None = None, extra: str
             conversation there), or None when the reply is the output
         extra: anything context-specific, e.g. who else is in the room
     """
-    layers = [cfg["identity"], *_task_layer(cfg, task), DELIVERY.get(delivery, ""), extra]
+    layers = [
+        cfg["identity"],
+        _home(cfg),
+        *_task_layer(cfg, task),
+        DELIVERY.get(delivery, ""),
+        extra,
+    ]
     return "\n\n".join(layer.strip() for layer in layers if layer and layer.strip())

@@ -12,16 +12,25 @@ import ollama
 
 from src.core.gpu_lock import gpu_lock
 from src.landscapes.undergrowth.agents import agent_registry
-from src.landscapes.undergrowth.config import CAFE_HOST, LANDSCAPE_DISPLAY_NAME, MODEL_OPTIONS
+from src.landscapes.undergrowth.config import (
+    CAFE_HOST,
+    LANDSCAPE_DISPLAY_NAME,
+    MODEL_OPTIONS,
+    THINK,
+)
 from src.landscapes.undergrowth.explore import _background, _build_chat_prompt
+from src.landscapes.undergrowth.sleep.clean import clean_journal
 from src.landscapes.undergrowth.sleep.dataset import snapshot
+from src.landscapes.undergrowth.sleep.journey import MAX_CALLS
 from src.landscapes.undergrowth.store import Store
 
 ASKS = 2  # times each question is put, since replies vary
+DAYS_ASKED = 6
 COMMON = set(
     "space hub collaborative specialized social synth synths landscape explore exploring "
     "exploration insights environments future related focusing between where which their "
-    "other every through more each with from".split()
+    "other every through more each with from found today surprised surprising interesting particularly "
+    "discovered tomorrow want thread pull this that what have been using used about into".split()
 )
 
 
@@ -59,7 +68,40 @@ def questions(store: Store, agent_id: str) -> list[dict]:
         "SELECT name, purpose FROM world_cells WHERE status='built' ORDER BY founded, name"
     )
     places = [_about(c["name"], _telling(c["name"], c["purpose"] or "")) for c in cells]
-    return out + [q for q in places if len(q["want"]) >= 2]
+    return [
+        *out,
+        *(_drawn_to(c) for c in others),
+        *(q for q in places if len(q["want"]) >= 2),
+        *_lived(store, agent_id),
+    ]
+
+
+def _drawn_to(cfg: dict) -> dict:
+    words = re.findall(r"[a-z]{4,}", " ".join(cfg["interests"]).lower())
+    want = sorted({_stem(w) for w in words if w not in COMMON})
+    return {
+        "ask": f"What could I ask {cfg['name']} about?",
+        "want": want,
+        "need": 2,
+        "unseen": True,
+    }
+
+
+def _lived(store: Store, agent_id: str) -> list[dict]:
+    """Past explorations, older than the journal page a synth carries around."""
+    rows = store.conn.execute(
+        "SELECT objective, summary FROM episodes WHERE agent_id=? AND objective NOT LIKE '[%' "
+        "AND num_tool_calls BETWEEN 1 AND ? ORDER BY id DESC LIMIT ? OFFSET 1",
+        (agent_id, MAX_CALLS, DAYS_ASKED),
+    ).fetchall()
+    asked = []
+    for r in rows:
+        page = clean_journal(r["summary"] or "")
+        want = _telling(r["objective"], page) if page else []
+        if len(want) >= 8:
+            ask = f'You once set out to "{r["objective"]}". What did you find?'
+            asked.append({"ask": ask, "want": want, "need": 5, "unseen": True})
+    return asked
 
 
 def _about(name: str, want: list[str]) -> dict:
@@ -81,6 +123,7 @@ def _answer(model: str, system: str, ask: str, seed: int) -> str:
         reply = ollama.chat(
             model=model,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": ask}],
+            think=THINK,
             options={**MODEL_OPTIONS, "seed": seed, "num_predict": 160},
         )
     return (reply["message"].get("content") or "").strip()
@@ -95,17 +138,28 @@ def quiz(agent_id: str, model: str) -> dict:
     for q in asked:
         answers = [_answer(model, system, q["ask"], seed) for seed in range(ASKS)]
         marks = [right(q, a) for a in answers]
-        given = q.get("about", "") in system and right(q, system)  # no training needed
+        # Told in the prompt, so no training is needed to answer.
+        given = not q.get("unseen") and q.get("about", "") in system and right(q, system)
         log.append({"ask": q["ask"], "right": marks, "in_context": given, "answers": answers})
+    return {
+        "model": model,
+        "score": _share([e for e in log if not e["in_context"]]),
+        "told": _share([e for e in log if e["in_context"]]),
+        "log": log,
+    }
+
+
+def _share(log: list[dict]) -> float:
     marks = [m for entry in log for m in entry["right"]]
-    return {"model": model, "score": round(sum(marks) / len(marks), 3), "log": log}
+    return round(sum(marks) / max(1, len(marks)), 3)
 
 
 def side_by_side(base: dict, tuned: dict) -> str:
     """The two sets of answers as a page to read."""
     lines = [
         f"# Quiz: base {base['score']:.0%}, with LoRA {tuned['score']:.0%}",
-        "\nBoth models have the same chat context.\n",
+        "\nBoth models have the same chat context. The scores leave out what that context already "
+        f"answers; there, base {base['told']:.0%} and LoRA {tuned['told']:.0%}.\n",
     ]
     for b, t in zip(base["log"], tuned["log"], strict=True):
         note = " (answer is in the context)" if b["in_context"] else ""

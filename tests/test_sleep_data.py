@@ -6,6 +6,7 @@ import random
 import httpx
 import pytest
 
+from src.landscapes.undergrowth.cafe_store import CafeStore
 from src.landscapes.undergrowth.sleep.base import BASES, DEFAULT_BASE
 from src.landscapes.undergrowth.sleep.clean import (
     CALL_START,
@@ -16,9 +17,19 @@ from src.landscapes.undergrowth.sleep.clean import (
     prose_calls,
 )
 from src.landscapes.undergrowth.sleep.dataset import Builder, build, slips, snapshot
+from src.landscapes.undergrowth.sleep.facts import (
+    ASK_PLACE,
+    ASK_SYNTH,
+    ASK_WORLD,
+    PASSAGES,
+    Facts,
+)
 from src.landscapes.undergrowth.sleep.journey import CHUNK_CHARS, PRIVATE, pieces
+from src.landscapes.undergrowth.sleep.quiz import questions
 from src.landscapes.undergrowth.sleep.render import render
 from src.landscapes.undergrowth.store import Store
+from src.landscapes.undergrowth.tools import REPEATED
+from src.landscapes.undergrowth.world import World
 
 NOTE = "HMAC keeps drone swarms honest about who is speaking, which felt like your territory."
 
@@ -190,3 +201,32 @@ def test_a_memory_is_rendered_as_plain_text_without_the_chat_format():
     assert render(None, base, {"text": "I walked home.", "ends": True}) == [
         {"prompt": "", "completion": "I walked home." + base.doc_end}
     ]
+
+
+def test_a_repeated_call_is_followed_by_what_the_synth_really_did_next(tmp_path):
+    store = CafeStore(tmp_path / "s.db", tmp_path / "logs")
+    ep = store.start_episode("A005", "Aero", "Explore swarms", "2026-12-20")
+    store.log_step(ep, "A005", 0, "tool", None, "web_search", '{"query": "swarms"}', "1. A page")
+    store.log_step(ep, "A005", 1, "tool", None, "web_search", '{"query": "bees"}', "1. Bees")
+    store.end_episode(ep, 2, 2, "short")
+    b = Builder(store, "A005", random.Random(0))
+    b.explorations()
+    (moved,) = (e for e in b.examples if e["source"] == "moved on")
+    assert moved["messages"][-1]["content"] == REPEATED["web_search"]
+    assert moved["target"]["tool_calls"][0]["function"]["arguments"] == {"query": "bees"}
+    assert len(b.days[0]["transcript"]) == 6  # the made-up repeat is not a memory
+    store.close()
+
+
+def test_facts_are_told_many_ways_and_never_in_the_words_of_the_quiz(tmp_path):
+    store = Store(tmp_path / "s.db", tmp_path / "logs")
+    World(store)
+    facts = Facts(store, "A005", random.Random(0))
+    passages = facts.passages()
+    assert len(set(passages)) == PASSAGES
+    assert all("Quarks" in p and "historian" in p for p in passages)
+    names = ["Atlas", "Quarks", "Intercom"]
+    taught = {q.format(name=n) for q in (*ASK_PLACE, *ASK_SYNTH) for n in names}
+    taught |= {q for asked in ASK_WORLD for q in asked}
+    assert not taught & {q["ask"] for q in questions(store, "A005")}
+    store.close()

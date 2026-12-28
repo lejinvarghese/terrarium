@@ -13,7 +13,12 @@ import ollama
 from src.core.gpu_lock import gpu_lock
 from src.landscapes.undergrowth import prompts
 from src.landscapes.undergrowth.agents import agent_registry
-from src.landscapes.undergrowth.config import FOLLOWUP_PROMPTS, MODEL_OPTIONS, REFLECTION_PROMPT
+from src.landscapes.undergrowth.config import (
+    FOLLOWUP_PROMPTS,
+    MODEL_OPTIONS,
+    REFLECTION_PROMPT,
+    THINK,
+)
 from src.landscapes.undergrowth.explore import _build_kickoff, _build_system_prompt
 from src.landscapes.undergrowth.sleep.clean import TOOL_TALK
 from src.landscapes.undergrowth.sleep.dataset import _call, slips, snapshot
@@ -165,6 +170,7 @@ def _ask(model: str, case: dict, seed: int) -> tuple[str, list[tuple[str, dict]]
             model=model,
             messages=case["messages"],
             tools=case["tools"] or None,
+            think=THINK,
             options={**MODEL_OPTIONS, "seed": seed, "num_predict": 300},
         )["message"]
     calls = [
@@ -201,4 +207,5 @@ def passes(new: dict, old: dict) -> bool:
     """Good enough to wake up on: no worse with tools, and no worse over a whole day."""
     a, b = new["rehearsal"], old["rehearsal"]
     steady = all(a[k] <= b[k] + SLACK for k in ("repeat_rate", "prose_rate"))
+    steady = steady and a["on_goal"] >= b["on_goal"] - 1
     return steady and new["score"] >= old["score"] and a["calls"] >= b["calls"] / 2

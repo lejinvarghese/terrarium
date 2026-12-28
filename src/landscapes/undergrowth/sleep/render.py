@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 
 from src.core.gpu_lock import gpu_lock
+from src.landscapes.undergrowth.config import THINK
 from src.landscapes.undergrowth.sleep.base import BaseModel
 from src.landscapes.undergrowth.sleep.journey import CHUNK_CHARS
 
@@ -20,8 +21,8 @@ ESCAPES = {"\\u003c": "<", "\\u003e": ">", "\\u0026": "&"}
 
 
 def _rendered(client: httpx.Client, model: str, messages: list[dict], tools: list) -> str:
-    body = {"model": model, "messages": messages, "stream": False, "_debug_render_only": True}
-    body["options"] = {"num_ctx": 8192}
+    body = {"model": model, "messages": messages, "stream": False}
+    body |= {"_debug_render_only": True, "think": THINK, "options": {"num_ctx": 8192}}
     if tools:
         body["tools"] = tools
     reply = client.post(URL, json=body)

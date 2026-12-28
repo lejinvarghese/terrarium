@@ -74,8 +74,8 @@ def test_a_call_typed_as_prose_fails():
     assert not judge(SCENE, 'write_message("A002", "hi")', [])["ok"]
 
 
-def result(score=0.6, calls=20, repeat_rate=0.1, prose_rate=0.0):
-    day = {"calls": calls, "repeat_rate": repeat_rate, "prose_rate": prose_rate}
+def result(score=0.6, calls=20, repeat_rate=0.1, prose_rate=0.0, on_goal=5):
+    day = {"calls": calls, "repeat_rate": repeat_rate, "prose_rate": prose_rate, "on_goal": on_goal}
     return {"score": score, "rehearsal": day}
 
 
@@ -88,6 +88,7 @@ def result(score=0.6, calls=20, repeat_rate=0.1, prose_rate=0.0):
         (result(score=0.9, repeat_rate=0.4), False),
         (result(score=0.9, prose_rate=0.3), False),
         (result(score=0.9, calls=5), False),
+        (result(score=0.9, on_goal=2), False),
     ],
 )
 def test_a_model_must_hold_up_over_a_whole_day_to_be_woken(new, ok):
@@ -103,7 +104,9 @@ def test_a_rehearsal_plays_back_past_pages_and_counts_repeats(tmp_path):
     store.close()
     assert web.search("mesh radio range") == "Results for 'mesh radio range'"
     step = {"kind": "tool", "tool_name": "web_search", "tool_args": query, "content": None}
-    assert _tally("A005", [step, step])["repeats"] == 1
+    day = _tally("A005", "Investigate new developments in mesh radio networks", [step, step])
+    assert day["repeats"] == 1 and day["on_goal"] == 1
+    assert _tally("A005", "Explore the history of glaciers", [step])["on_goal"] == 0
 
 
 def test_a_damaged_registry_means_the_base_model(tmp_path):
@@ -122,5 +125,7 @@ def test_a_quiz_answer_must_name_what_the_place_is_really_for():
 def test_the_quiz_page_shows_both_answers():
     entry = {"ask": "Where?", "right": [True], "in_context": False, "answers": ["Quarks"]}
     miss = {**entry, "right": [False], "answers": ["A cafe"]}
-    page = side_by_side({"score": 0.0, "log": [miss]}, {"score": 1.0, "log": [entry]})
+    page = side_by_side(
+        {"score": 0.0, "told": 0.0, "log": [miss]}, {"score": 1.0, "told": 0.0, "log": [entry]}
+    )
     assert "**Base ✗** A cafe" in page and "**LoRA ✓** Quarks" in page

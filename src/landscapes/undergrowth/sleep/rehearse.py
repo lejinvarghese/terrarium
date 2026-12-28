@@ -21,6 +21,12 @@ GOALS = (
     "Investigate new developments in mesh radio networks",
     "Explore the history of library classification",
     "Find practical uses of error-correcting codes",
+    "Look into how glaciers record past climates",
+    "Discover how early maps handled unknown coastlines",
+)
+ASKING = set(
+    "search for recent research investigate new developments explore the history find practical "
+    "uses look into how discover early past".split()
 )
 
 
@@ -54,7 +60,13 @@ class PastWeb:
         return self.found["web_fetch"].get(url) or self._nearest("web_fetch", url)
 
 
-def _tally(agent_id: str, steps: list[dict]) -> dict:
+def _on_goal(goal: str, steps: list[dict]) -> bool:
+    """Whether the day's first search was about the goal it was given."""
+    first = next((s["tool_args"] for s in steps if s["tool_name"] == "web_search"), "")
+    return bool((_words(goal) - ASKING) & _words(first))
+
+
+def _tally(agent_id: str, goal: str, steps: list[dict]) -> dict:
     calls = [(s["tool_name"], s["tool_args"]) for s in steps if s["kind"] == "tool"]
     said = [s["content"][:200] for s in steps if s["kind"] == "thought"]
     return {
@@ -62,23 +74,33 @@ def _tally(agent_id: str, steps: list[dict]) -> dict:
         "repeats": len(calls) - len(set(calls)) + len(said) - len(set(said)),
         "prose_calls": sum(bool(prose_calls(agent_id, s["content"] or "")) for s in steps),
         "turns": len(calls) + len(said),
+        "on_goal": int(_on_goal(goal, steps)),
     }
+
+
+def _brief_step(step: dict) -> str:
+    return (
+        f"{step['tool_name'] or step['kind']}: {(step['tool_args'] or step['content'] or '')[:300]}"
+    )
 
 
 def rehearse(agent_id: str, model: str, goals=GOALS) -> dict:
     """Totals over one episode per goal."""
-    days = []
+    days, log = [], []
     with snapshot() as store:
         web = PastWeb(store)
         with patch.multiple(tools, web_search=web.search, web_fetch=web.fetch):
             for i, goal in enumerate(goals):
                 random.seed(i)  # the same nudges for every model
                 ran = run_episode(agent_id, goal, model_name=model, store=store, verbose=False)
-                days.append(_tally(agent_id, store.episode_steps(ran["episode_id"])))
+                steps = store.episode_steps(ran["episode_id"])
+                days.append(_tally(agent_id, goal, steps))
+                log.append({"goal": goal, "steps": [_brief_step(s) for s in steps]})
     total = {k: sum(d[k] for d in days) for k in days[0]}
     slack = max(1, total["turns"])
     return {
         **total,
         "repeat_rate": round(total["repeats"] / slack, 3),
         "prose_rate": round(total["prose_calls"] / slack, 3),
+        "log": log,
     }

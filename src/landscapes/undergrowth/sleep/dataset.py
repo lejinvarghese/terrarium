@@ -35,9 +35,10 @@ from src.landscapes.undergrowth.sleep.clean import (
     clean_steps,
     prose_calls,
 )
+from src.landscapes.undergrowth.sleep.facts import Facts
 from src.landscapes.undergrowth.sleep.journey import MAX_CALLS, Journey
 from src.landscapes.undergrowth.store import Store
-from src.landscapes.undergrowth.tools import Toolbox
+from src.landscapes.undergrowth.tools import REPEATED, Toolbox
 from src.landscapes.undergrowth.visits import Visits
 from src.landscapes.undergrowth.wander import Walk, _kickoff
 from src.landscapes.undergrowth.world import World
@@ -50,13 +51,15 @@ SHARED = {
     "call:write_message": 16,
     "call:share_to_discord": 12,
     "say": 12,
+    "moved on": 10,
 }
 CAFE_LINES = 24
 VISITS = 8
 SLIPS = 16
 DAYS = 30  # whole explorations learned in one night
 MEMORIES = 80  # pieces of plain-text memory learned alongside them
-FIRST_MOVES = 4  # "search for the goal" is easy; too much of it teaches searching it again
+FIRST_MOVES = 12  # enough to start from today's goal and not from yesterday's journal
+MOVED_ON = 12  # turns that go somewhere new after an accidental repeat
 NUDGES = {
     "web_search": (FOLLOWUP_PROMPTS[0], FOLLOWUP_PROMPTS[1], FOLLOWUP_PROMPTS[4]),
     "web_fetch": (FOLLOWUP_PROMPTS[0], FOLLOWUP_PROMPTS[3]),
@@ -173,29 +176,39 @@ class Builder:
     def exploration(self, episode: dict, since: str) -> None:
         turns = clean_steps(self.agent_id, self.store.episode_steps(episode["id"]))
         history, group = self._opening(episode, since), f"ep{episode['id']}"
-        for i, t in enumerate(turns):
-            name = t.get("call")
-            if i and "say" in turns[i - 1]:
-                history.append(self._nudge(name))
-            said = _said(t)
-            self.add(f"call:{name}" if name else "say", group, history, said[0], self.tools)
-            history += said
-        page = clean_journal(episode["summary"] or "")
-        if page and turns:
+        for last, t in zip([{}, *turns], turns, strict=False):
+            self._turn(group, history, last, t)
+        if turns:
+            self._day_ends(group, history, clean_journal(episode["summary"] or ""))
+
+    def _turn(self, group: str, history: list[dict], last: dict, t: dict) -> None:
+        """One turn as an example, then as part of the conversation."""
+        name, said = t.get("call"), _said(t)
+        if "say" in last:
+            history.append(self._nudge(name))
+        if name and last.get("call") in REPEATED:
+            # What the synth really did next, as the way out of repeating its last call.
+            again = _said({**last, "result": REPEATED[last["call"]]})
+            self.add("moved on", group, [*history, *again], said[0], self.tools)
+        self.add(f"call:{name}" if name else "say", group, history, said[0], self.tools)
+        history += said
+
+    def _day_ends(self, group: str, history: list[dict], page: str | None) -> None:
+        """The journal page, and the day as a whole."""
+        if page:
             history.append({"role": "user", "content": REFLECTION_PROMPT})
             entry = {"role": "assistant", "content": page}
             self.add("journal", group, history, entry, [])
             history.append(entry)
-        if turns:
-            self.days.append(
-                {
-                    "synth": self.agent_id,
-                    "source": "memory:exploring",
-                    "group": group,
-                    "transcript": history,
-                    "tools": self.tools,
-                }
-            )
+        self.days.append(
+            {
+                "synth": self.agent_id,
+                "source": "memory:exploring",
+                "group": group,
+                "transcript": history,
+                "tools": self.tools,
+            }
+        )
 
     def explorations(self) -> None:
         since = ""
@@ -219,6 +232,27 @@ class Builder:
                 ]
                 target = {"role": "assistant", "content": reply}
                 self.add("chat", f"chat{row['started_at']}", history, target, tools)
+
+    # -- what every synth should know ----------------------------------------------
+    def facts(self) -> list[dict]:
+        """Told as passages, and once each as an answer to someone who asks."""
+        known = Facts(self.store, self.agent_id, self.rng)
+        tools = [s for s in self.tools if s["function"]["name"] in CONVERSE_TOOLS]
+        system = {"role": "system", "content": _build_chat_prompt(self.cfg, "discord")}
+        for i, (asked, answer) in enumerate(known.exchanges()):
+            history = [system, {"role": "user", "content": asked}]
+            target = {"role": "assistant", "content": answer}
+            self.add("fact", f"fact{i}", history, target, tools)
+        return [
+            {
+                "synth": self.agent_id,
+                "source": "memory:facts",
+                "group": f"facts{i}",
+                "text": text,
+                "ends": True,
+            }
+            for i, text in enumerate(known.passages())
+        ]
 
     # -- evenings at the bar, as lines in a scene ----------------------------------
     def _scenes(self) -> list[tuple[dict, list[dict]]]:
@@ -339,9 +373,11 @@ def build(agent_id: str, seed: int = 0, db_path: Path = DB_PATH) -> list[dict]:
         b.chats()
         b.cafe()
         b.walks()
-        later = [e for e in b.examples if not _first_move(e)]
+        told = b.facts()
+        later = [e for e in b.examples if not _first_move(e) and e["source"] != "moved on"]
         first = [e for e in b.examples if _first_move(e)]
         examples = later + rng.sample(first, min(FIRST_MOVES, len(first)))
+        examples += _some(b.examples, "moved on", MOVED_ON, rng) + told
         examples += shared_calls(store, agent_id, rng)
         lived = Journey(store, agent_id).everything()
         examples += rng.sample(lived, min(MEMORIES, len(lived)))

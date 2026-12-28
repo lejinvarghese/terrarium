@@ -52,6 +52,7 @@ from src.landscapes.undergrowth.config import (
     CAFE_WINDOW,
     LANDSCAPE_NAME,
     MODEL_NAME,
+    THINK,
 )
 from src.landscapes.undergrowth.council import Council
 from src.landscapes.undergrowth.sleep.registry import model_for
@@ -113,6 +114,7 @@ def llm_chat(
             model=model,
             messages=messages,
             format=schema,
+            think=THINK,
             options=options or CAFE_OPTIONS,
             keep_alive=CAFE_KEEP_ALIVE,
         )

@@ -18,7 +18,7 @@ from pathlib import Path
 import click
 
 from src.landscapes.undergrowth import agents as residents
-from src.landscapes.undergrowth.config import CAFE_NAME, LANDSCAPE_DISPLAY_NAME, MODEL_NAME
+from src.landscapes.undergrowth.config import CAFE_NAME, LANDSCAPE_DISPLAY_NAME, MODEL_NAME, THINK
 
 AGENTS_FILE = Path(residents.__file__)
 SENDER_ID = "incubator"
@@ -52,6 +52,7 @@ def ollama_chat(model: str, prompt: str) -> str:
     reply = ollama.chat(
         model=model,
         messages=[{"role": "user", "content": prompt}],
+        think=THINK,
         options={"temperature": 0.6},
     )
     return reply["message"]["content"]

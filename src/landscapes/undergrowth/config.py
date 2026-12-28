@@ -19,6 +19,10 @@ LANDSCAPE_DESCRIPTION = "Dark, gothic, emergent, underground intelligence"
 # "llama3.2:3b". Keep it small — the whole point is lean + local.
 MODEL_NAME = "qwen2.5:3b"
 
+# Synths answer straight away. Models that can reason at length first are told not to: it
+# is slow on small hardware, and a synth is trained on what it says, not on how it got there.
+THINK = False
+
 # Ollama sampling options. Low temperature keeps tool-calling reliable; the
 # small context keeps memory + latency down on modest hardware.
 MODEL_OPTIONS = {

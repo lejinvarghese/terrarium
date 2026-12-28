@@ -391,6 +391,15 @@ TOOL_SCHEMAS = [
 # Where a finding can be sent. A toolbox exposes exactly one, or none.
 SHARE_SCHEMAS = {"discord": _discord_schema(), "telegram": _telegram_schema()}
 SHARES_PER_EPISODE = 2
+# Doing one of these twice with the same arguments brings nothing new.
+REPEATED = {
+    "web_search": "You already ran this exact search today and have its results above. "
+    "Search for something different, or open one of the links you found.",
+    "web_fetch": "You already read this page today. Open a different link, or search for "
+    "something new.",
+    "write_message": "You already left this exact note. Go on to something new.",
+    "note_to_self": "You already saved that. Go on to something new.",
+}
 FIND_MAX_CHARS = 1200
 
 
@@ -417,6 +426,7 @@ class Toolbox:
         self.agent_name = agent_name
         self.allow = set(allow) if allow else None
         self.shared: list[str] = []
+        self.done: set[tuple[str, str]] = set()
         self.extra = extra  # more tools a context brings: .schemas and .handlers()
         offered = [
             *TOOL_SCHEMAS,
@@ -450,10 +460,19 @@ class Toolbox:
         handler = self._handlers().get(name)
         if handler is None:
             return f"Unknown tool: {name}"
+        if self._repeats(name, args):
+            return REPEATED[name]
         try:
             return handler(args)
         except Exception as e:
             return f"Tool {name} error: {e}"
+
+    def _repeats(self, name: str, args: dict) -> bool:
+        """Whether this exact call was already made with this toolbox."""
+        key = (name, json.dumps(args, sort_keys=True).lower())
+        seen = name in REPEATED and key in self.done
+        self.done.add(key)
+        return seen
 
     def _read_message(self) -> str:
         msgs = self.store.read_messages(self.agent_id, mark_read=True)

@@ -33,6 +33,7 @@ from src.landscapes.undergrowth.config import (
     MODEL_NAME,
     MODEL_OPTIONS,
     REFLECTION_PROMPT,
+    THINK,
 )
 from src.landscapes.undergrowth.sleep.registry import model_for
 from src.landscapes.undergrowth.store import Store
@@ -43,7 +44,7 @@ from src.landscapes.undergrowth.visits import HOME, Visits
 def _chat(**kwargs):
     """ollama.chat, serialised with every other local model call."""
     with gpu_lock():
-        return ollama.chat(**kwargs)
+        return ollama.chat(think=THINK, **kwargs)
 
 
 def _peer_roster(agent_id: str) -> str:

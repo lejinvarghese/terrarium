@@ -15,7 +15,7 @@ SCHEMAS["share_to_discord"] = SHARE_SCHEMAS["discord"]["function"]["parameters"]
 RENAMED = {"send_telegram_message": "share_to_discord"}  # same text, no recipient
 
 FAILED = re.compile(
-    r"error:|failed|Unknown tool|not available|no results|is not text|already shared|shared enough"
+    r"error:|failed|Unknown tool|not available|no results|is not text|already (?:shared|ran|read|left|saved)|shared enough"
 )
 CALL_START = re.compile(r"\b(" + "|".join([*SCHEMAS, *RENAMED]) + r")\s*\(")
 TOOL_TALK = re.compile(r"</?tool_call>|\"arguments\"|\b\w+_(?:search|fetch|message|self|discord)\b")
