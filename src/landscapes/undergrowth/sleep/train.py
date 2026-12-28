@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""QLoRA on one small GPU. Runs in .venv-sleep, apart from the rest of the project.
+"""QLoRA on one small GPU, over two streams: turns, where only the synth's own part is
+scored, and memories, where every token is. Runs in .venv-sleep, apart from the rest of the project.
 
 The base stays on the GPU in 4-bit. Checkpointed activations wait in CPU memory
 (--offload), and the vocabulary projection, the largest single tensor in a step,
@@ -14,6 +15,7 @@ import random
 import time
 from contextlib import nullcontext
 from pathlib import Path
+from statistics import mean
 
 os.environ["USE_HUB_KERNELS"] = "NO"  # never fetch compiled code while the house sleeps
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
@@ -33,7 +35,11 @@ def load_rows(path: Path, tok, max_tokens: int) -> tuple[list[dict], list[dict],
         if len(prompt) + len(reply) > max_tokens:
             skipped += 1
             continue
-        (train if row["split"] == "train" else held).append({"prompt": prompt, "reply": reply})
+        if not prompt:  # a memory is learned whole; its first token has nothing to follow
+            prompt, reply = reply[:1], reply[1:]
+        kind = "memory" if row["source"].startswith("memory") else "tools"
+        kept = {"prompt": prompt, "reply": reply, "kind": kind}
+        (train if row["split"] == "train" else held).append(kept)
     return train, held, skipped
 
 
@@ -77,14 +83,15 @@ def reply_loss(model, row: dict) -> torch.Tensor:
 
 
 @torch.no_grad()
-def held_loss(model, rows: list[dict]) -> float | None:
-    if not rows:
-        return None
+def held_loss(model, rows: list[dict]) -> dict[str, float]:
+    """Loss on examples never trained on, for each of the two streams."""
     model.eval()
     with torch.autocast("cuda", dtype=torch.float16):
-        losses = [reply_loss(model, r).item() for r in rows]
+        losses = [(r["kind"], reply_loss(model, r).item()) for r in rows]
     model.train()
-    return sum(losses) / len(losses)
+    return {
+        kind: round(mean([x for k, x in losses if k == kind]), 3) for kind in {k for k, _ in losses}
+    }
 
 
 def arguments() -> argparse.Namespace:
@@ -92,7 +99,9 @@ def arguments() -> argparse.Namespace:
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--base", type=json.loads, required=True, help="BaseModel as JSON")
-    ap.add_argument("--steps", type=int, default=60, help="optimizer steps")
+    ap.add_argument(
+        "--steps", type=int, help="optimizer steps; one pass over the data if not given"
+    )
     ap.add_argument("--accumulate", type=int, default=4)
     ap.add_argument("--lr", type=float, default=5e-5)
     ap.add_argument("--clip", type=float, default=0.5)
@@ -178,6 +187,8 @@ def main() -> None:
     tok = AutoTokenizer.from_pretrained(args.base["hf"])
     train, held, skipped = load_rows(args.data, tok, args.base["max_tokens"])
     print(f"{len(train)} train, {len(held)} held, {skipped} too long", flush=True)
+
+    args.steps = args.steps or math.ceil(len(train) / args.accumulate)
 
     trainer = Trainer(args, load_model(args.base))
     before = held_loss(trainer.model, held)

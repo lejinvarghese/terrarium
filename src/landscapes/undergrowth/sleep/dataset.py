@@ -1,6 +1,7 @@
-"""One synth's training examples, as plain messages.
+"""One synth's training examples: how to act, and what it has lived.
 
-Each example is a single turn: the conversation so far, the tools on offer, and
+Memories are learned whole: explorations as full transcripts, with every tool call in its
+corrected form, and the rest as plain text (see journey.py). Each of the others is a single turn: the conversation so far, the tools on offer, and
 the turn the synth should produce. Works on a snapshot; the live database is only read.
 """
 
@@ -34,13 +35,13 @@ from src.landscapes.undergrowth.sleep.clean import (
     clean_steps,
     prose_calls,
 )
+from src.landscapes.undergrowth.sleep.journey import MAX_CALLS, Journey
 from src.landscapes.undergrowth.store import Store
 from src.landscapes.undergrowth.tools import Toolbox
 from src.landscapes.undergrowth.visits import Visits
 from src.landscapes.undergrowth.wander import Walk, _kickoff
 from src.landscapes.undergrowth.world import World
 
-MAX_CALLS = 40  # an episode with more is a runaway loop, not a day's exploring
 RESULT_CHARS = 1100  # tool results kept in an example
 HISTORY_CHARS = 3600  # conversation kept after the opening, newest first
 SHARED = {
@@ -53,6 +54,8 @@ SHARED = {
 CAFE_LINES = 24
 VISITS = 8
 SLIPS = 16
+DAYS = 30  # whole explorations learned in one night
+MEMORIES = 80  # pieces of plain-text memory learned alongside them
 FIRST_MOVES = 4  # "search for the goal" is easy; too much of it teaches searching it again
 NUDGES = {
     "web_search": (FOLLOWUP_PROMPTS[0], FOLLOWUP_PROMPTS[1], FOLLOWUP_PROMPTS[4]),
@@ -121,6 +124,7 @@ class Builder:
         self.cfg = agent_registry.get_config(agent_id)
         self.tools = Toolbox(store, agent_id, self.cfg["name"]).schemas
         self.examples: list[dict] = []
+        self.days: list[dict] = []  # whole explorations, corrected calls and all
 
     def add(self, source: str, group: str, history: list[dict], target: dict, tools: list) -> None:
         self.examples.append(
@@ -179,7 +183,19 @@ class Builder:
         page = clean_journal(episode["summary"] or "")
         if page and turns:
             history.append({"role": "user", "content": REFLECTION_PROMPT})
-            self.add("journal", group, history, {"role": "assistant", "content": page}, [])
+            entry = {"role": "assistant", "content": page}
+            self.add("journal", group, history, entry, [])
+            history.append(entry)
+        if turns:
+            self.days.append(
+                {
+                    "synth": self.agent_id,
+                    "source": "memory:exploring",
+                    "group": group,
+                    "transcript": history,
+                    "tools": self.tools,
+                }
+            )
 
     def explorations(self) -> None:
         since = ""
@@ -327,6 +343,9 @@ def build(agent_id: str, seed: int = 0, db_path: Path = DB_PATH) -> list[dict]:
         first = [e for e in b.examples if _first_move(e)]
         examples = later + rng.sample(first, min(FIRST_MOVES, len(first)))
         examples += shared_calls(store, agent_id, rng)
+        lived = Journey(store, agent_id).everything()
+        examples += rng.sample(lived, min(MEMORIES, len(lived)))
+        examples += rng.sample(b.days, min(DAYS, len(b.days)))
     groups = sorted({f"{e['synth']}{e['group']}" for e in examples})
     held = set(rng.sample(groups, max(1, len(groups) // 10)))
     for e in examples:

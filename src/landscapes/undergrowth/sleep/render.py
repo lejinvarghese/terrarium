@@ -10,7 +10,9 @@ from pathlib import Path
 
 import httpx
 
+from src.core.gpu_lock import gpu_lock
 from src.landscapes.undergrowth.sleep.base import BaseModel
+from src.landscapes.undergrowth.sleep.journey import CHUNK_CHARS
 
 URL = "http://localhost:11434/api/chat"
 WORKERS = 8
@@ -27,26 +29,57 @@ def _rendered(client: httpx.Client, model: str, messages: list[dict], tools: lis
     return reply.json()["_debug_info"]["rendered_template"]
 
 
-def render(client: httpx.Client, base: BaseModel, example: dict) -> dict:
+def _unescaped(text: str) -> str:
+    for escaped, char in ESCAPES.items():
+        text = text.replace(escaped, char)
+    return text
+
+
+def _turn(client: httpx.Client, base: BaseModel, example: dict) -> dict:
     """The prompt, and what the synth should add to it."""
     messages, tools = example["messages"], example["tools"]
     prompt = _rendered(client, base.tag, messages, tools)
     whole = _rendered(client, base.tag, [*messages, example["target"]], tools)
     if not whole.startswith(prompt):
         raise ValueError(f"{base.key}: the template rewrites the prompt once a reply is added")
-    completion = whole[len(prompt) :]
-    for escaped, char in ESCAPES.items():
-        completion = completion.replace(escaped, char)
-    if not completion.endswith(base.eos):
-        completion += base.eos
-    return {"prompt": prompt, "completion": completion}
+    completion = _unescaped(whole[len(prompt) :])
+    return {"prompt": prompt, "completion": completion.removesuffix(base.eos) + base.eos}
+
+
+def _transcript(client: httpx.Client, base: BaseModel, example: dict) -> list[dict]:
+    """A whole exploration in the model's own format, in pieces that break between turns.
+
+    The standing instructions are left out: they are the same every day and the turn
+    examples already show them.
+    """
+    messages = example["transcript"]
+    whole = _unescaped(_rendered(client, base.tag, messages, example["tools"]))
+    whole = whole[whole.rindex(base.turn_start, 0, whole.index(messages[1]["content"])) :]
+    chunks = [""]
+    for turn in whole.split(base.turn_start)[1:]:
+        if chunks[-1] and len(chunks[-1]) + len(turn) > CHUNK_CHARS:
+            chunks.append("")
+        chunks[-1] += base.turn_start + turn
+    chunks[-1] = chunks[-1].removesuffix(base.eos) + base.eos
+    return [{"prompt": "", "completion": c} for c in chunks]
+
+
+def render(client: httpx.Client, base: BaseModel, example: dict) -> list[dict]:
+    """An example as training rows. A row without a prompt has every token scored."""
+    if "text" in example:
+        text = example["text"] + base.doc_end * example["ends"]
+        return [{"prompt": "", "completion": text}]
+    if "transcript" in example:
+        return _transcript(client, base, example)
+    return [_turn(client, base, example)]
 
 
 def render_file(base: BaseModel, examples: list[dict], path: Path) -> None:
     keep = ("synth", "source", "split")
-    with httpx.Client(timeout=60) as client, ThreadPoolExecutor(WORKERS) as pool:
-        texts = list(pool.map(lambda e: render(client, base, e), examples))
+    # Ollama loads the model to render, so this must not overlap with anything on the GPU.
+    with gpu_lock(), httpx.Client(timeout=60) as client, ThreadPoolExecutor(WORKERS) as pool:
+        rendered = list(pool.map(lambda e: render(client, base, e), examples))
     with path.open("w") as fh:
-        for e, text in zip(examples, texts, strict=True):
-            row = {**text, **{k: e[k] for k in keep}}
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        for e, rows in zip(examples, rendered, strict=True):
+            for row in rows:
+                fh.write(json.dumps({**row, **{k: e[k] for k in keep}}, ensure_ascii=False) + "\n")

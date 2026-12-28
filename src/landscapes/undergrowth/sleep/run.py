@@ -27,11 +27,11 @@ from src.landscapes.undergrowth.sleep.rehearse import rehearse
 from src.landscapes.undergrowth.sleep.render import render_file
 
 
-def _train(base: BaseModel, folder, steps: int, minutes: float, offload: bool) -> dict:
+def _train(base: BaseModel, folder, steps: int | None, minutes: float, offload: bool) -> dict:
     trainer = SLEEP_DIR.parents[1] / "src/landscapes/undergrowth/sleep/train.py"
     cmd = [str(TRAIN_PYTHON), str(trainer), "--data", str(folder / "rendered.jsonl")]
     cmd += ["--out", str(folder / "adapter"), "--base", json.dumps(base.as_dict())]
-    cmd += ["--steps", str(steps), "--minutes", str(minutes)]
+    cmd += ["--minutes", str(minutes), *(["--steps", str(steps)] if steps else [])]
     if offload:
         cmd.append("--offload")
     with gpu_lock():
@@ -99,7 +99,7 @@ def night(agent_id: str, steps: int, minutes: float, offload: bool, wake: bool) 
 
 @click.command()
 @click.option("--agent", type=click.Choice(agent_registry.list_agents()), required=True)
-@click.option("--steps", default=40, help="Optimizer steps.")
+@click.option("--steps", type=int, help="Optimizer steps; one pass over the data if not given.")
 @click.option("--minutes", default=30.0, help="Stop training after this long.")
 @click.option("--offload/--no-offload", default=True, help="Keep activations in CPU memory.")
 @click.option("--wake/--no-wake", default=True, help="Attach the LoRA if it passes.")

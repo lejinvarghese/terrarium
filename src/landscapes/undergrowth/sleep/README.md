@@ -20,12 +20,22 @@ PYTHONPATH=. .venv/bin/python -m src.landscapes.undergrowth.sleep.run --agent A0
 | Gather   | `dataset.py`  | Rebuilds each turn from a snapshot of the store: explorations, chats, bar talk, good tool calls by the other synths, and generated walks. The live database is only read.        |
 | Clean    | `clean.py`    | Turns calls typed as prose into calls, recipients into plain ids, and drops failures, guessed links, repeats and promises to act.                                                |
 | Render   | `render.py`   | Has Ollama render every example, so training text is exactly what the model sees at run time.                                                                                    |
-| Train    | `train.py`    | QLoRA with Accelerate and PEFT in `.venv-sleep`, holding the GPU lock. Loss covers only the synth's own turn.                                                                    |
+| Train    | `train.py`    | QLoRA with Accelerate and PEFT in `.venv-sleep`, holding the GPU lock.                                                                                                           |
 | Register | `serve.py`    | Converts the adapter to GGUF and adds it to Ollama as `synth-<id>:<base>-<date>`. Keeps the last seven nights.                                                                   |
 | Test     | `evaluate.py` | Compares the new model with the synth's current one on tool use, including replays of real moments when a synth got a call wrong. Those episodes are never trained on.           |
 | Wake     | `registry.py` | Records the model each synth runs on. `model_for(agent_id)` is what exploring, walking, chatting and the bar ask; a synth with no LoRA for the current base gets the plain base. |
 
 Everything a night produces is in `data/sleep/<agent>/<date>/`.
+
+Each night learns from two streams, shuffled together:
+
+- **Turns** (`dataset.py`): one move at a time, with only the synth's own part scored. This is what
+  sharpens tool calling.
+- **Memories**: everything the synth went through, with every token scored. Explorations are whole
+  transcripts with each tool call in its corrected form; evenings, notes, chats, walks and the
+  landscape are plain text (`journey.py`).
+
+A call the cleaning step cannot put right is dropped from both.
 
 **Changing the base model:** add a profile to `BASES` in `base.py`, point `DEFAULT_BASE` and
 `config.MODEL_NAME` at it, and run each synth again. Examples are stored as plain messages, and a

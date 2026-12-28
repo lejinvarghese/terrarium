@@ -3,9 +3,12 @@
 import json
 import random
 
+import httpx
 import pytest
 
+from src.landscapes.undergrowth.sleep.base import BASES, DEFAULT_BASE
 from src.landscapes.undergrowth.sleep.clean import (
+    CALL_START,
     clean_args,
     clean_journal,
     clean_say,
@@ -13,6 +16,8 @@ from src.landscapes.undergrowth.sleep.clean import (
     prose_calls,
 )
 from src.landscapes.undergrowth.sleep.dataset import Builder, build, slips, snapshot
+from src.landscapes.undergrowth.sleep.journey import CHUNK_CHARS, PRIVATE, pieces
+from src.landscapes.undergrowth.sleep.render import render
 from src.landscapes.undergrowth.store import Store
 
 NOTE = "HMAC keeps drone swarms honest about who is speaking, which felt like your territory."
@@ -127,3 +132,61 @@ def test_moments_a_synth_slipped_are_tested_on_and_not_trained_on(lived):
     assert slip["id"] == ep
     assert [m["role"] for m in slip["before"]] == ["assistant", "tool", "assistant"]
     assert f"ep{ep}" not in {e["group"] for e in build("A005", db_path=lived)}
+
+
+class FakeOllama:
+    """Renders like the real thing, in a format of its own."""
+
+    def post(self, _url, json):
+        text = "".join(
+            f"<|im_start|>{m['role']}\n{m['content']}{m.get('tool_calls', '')}<|im_end|>\n"
+            for m in json["messages"]
+        )
+        return httpx.Response(
+            200,
+            json={"_debug_info": {"rendered_template": text.removesuffix("<|im_end|>\n")}},
+            request=httpx.Request("POST", "http://x"),
+        )
+
+
+def test_a_whole_exploration_is_learned_with_its_calls_corrected(tmp_path):
+    store = Store(tmp_path / "s.db", tmp_path / "logs")
+    ep = store.start_episode("A005", "Aero", "Explore swarms", "2026-12-20")
+    found = "1. A page\n https://a.example/two"
+    store.log_step(ep, "A005", 0, "tool", None, "web_search", '{"query": "swarms"}', found)
+    note = json.dumps({"to": "Aria (A002)", "content": NOTE})
+    store.log_step(ep, "A005", 1, "tool", None, "write_message", note, "Message left")
+    store.log_step(ep, "A005", 2, "thought", f'write_message("Aris (A003)", "{NOTE}")')
+    store.end_episode(ep, 3, 2, "short")
+    store.close()
+    with snapshot(tmp_path / "s.db") as copy:
+        b = Builder(copy, "A005", random.Random(0))
+        b.explorations()
+    calls = [c["function"] for m in b.days[0]["transcript"] for c in m.get("tool_calls", [])]
+    assert [c["name"] for c in calls] == ["web_search", "write_message", "write_message"]
+    assert [c["arguments"].get("to") for c in calls] == [None, "A002", "A003"]
+    rows = render(FakeOllama(), BASES[DEFAULT_BASE], b.days[0])
+    text = "".join(r["completion"] for r in rows)
+    assert all(r["prompt"] == "" for r in rows) and "Explore swarms" in text
+    assert text.count("tool_calls") == 0 and not CALL_START.search(text)
+    assert text.startswith("<|im_start|>user") and text.endswith("<|im_end|>")
+
+
+def test_secrets_are_taken_out_and_dates_and_links_are_not():
+    kept = "2026-12-20 https://a.example/2609.17926v2 A005"
+    assert PRIVATE.sub("[private]", kept) == kept
+    typed = "write to me@home.example or 416 555 0199 22, password: hunter2"
+    assert PRIVATE.sub("X", typed) == "write to X or X, X"
+
+
+def test_long_memories_break_into_pieces_and_only_the_last_one_ends():
+    parts = pieces("\n".join(["a line of memory " * 10] * 60))
+    assert len(parts) > 2 and [p["ends"] for p in parts] == [False] * (len(parts) - 1) + [True]
+    assert max(len(p["text"]) for p in parts) <= CHUNK_CHARS + 1
+
+
+def test_a_memory_is_rendered_as_plain_text_without_the_chat_format():
+    base = BASES[DEFAULT_BASE]
+    assert render(None, base, {"text": "I walked home.", "ends": True}) == [
+        {"prompt": "", "completion": "I walked home." + base.doc_end}
+    ]

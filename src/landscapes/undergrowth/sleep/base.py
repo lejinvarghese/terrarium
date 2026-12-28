@@ -20,7 +20,9 @@ class BaseModel:
     key: str  # short name, used in paths and Ollama tags
     ollama: str  # the model as pulled from Ollama
     hf: str  # the same weights on Hugging Face, for training
+    turn_start: str  # what every turn of a conversation opens with
     eos: str  # what ends an assistant turn
+    doc_end: str  # what ends a plain document
     template_fix: tuple[str, str] | None = None  # (old, new) in Ollama's template
     max_tokens: int = 3072
     rank: int = 16
@@ -50,7 +52,9 @@ BASES = {
         key="qwen2.5-3b",
         ollama="qwen2.5:3b",
         hf="Qwen/Qwen2.5-3B-Instruct",
+        turn_start="<|im_start|>",
         eos="<|im_end|>",
+        doc_end="<|endoftext|>",
         # The stock template prints each tool as an internal struct instead of JSON.
         template_fix=('"function": {{ .Function }}}', '"function": {{ json .Function }}}'),
     ),
