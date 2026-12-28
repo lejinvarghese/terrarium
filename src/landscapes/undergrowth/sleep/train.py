@@ -26,7 +26,11 @@ os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 import torch  # noqa: E402
 from accelerate import Accelerator  # noqa: E402
 from peft import LoraConfig, get_peft_model  # noqa: E402
+from torch.utils.checkpoint import checkpoint  # noqa: E402
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig  # noqa: E402
+from transformers.integrations import sdpa_attention  # noqa: E402
+
+SLICE = 96  # tokens scored at once
 
 
 def load_rows(path: Path, tok, max_tokens: int) -> tuple[list[dict], list[dict], int]:
@@ -61,7 +65,19 @@ def ready_to_train(model) -> None:
     model.gradient_checkpointing_enable({"use_reentrant": False})
 
 
+def spread_shared_heads() -> None:
+    """Copy shared key and value heads out to every query head before attention.
+
+    PyTorch attends over shared heads directly only with its flash kernel, which cards
+    before the RTX 30 series lack. Without it, it falls back to one that builds the whole
+    length-by-length table; spread out, the memory-efficient kernel does the same sum.
+    """
+    if torch.cuda.get_device_capability() < (8, 0):
+        sdpa_attention.use_gqa_in_sdpa = lambda *_, **__: False
+
+
 def load_model(cfg: dict):
+    spread_shared_heads()
     quant = BitsAndBytesConfig(
         load_in_4bit=True,
         bnb_4bit_quant_type="nf4",
@@ -87,11 +103,22 @@ def load_model(cfg: dict):
     return model
 
 
+def slice_loss(head, hidden: torch.Tensor, wanted: torch.Tensor) -> torch.Tensor:
+    return torch.nn.functional.cross_entropy(head(hidden).float(), wanted, reduction="sum")
+
+
 def reply_loss(model, row: dict) -> torch.Tensor:
+    """Mean loss over the reply, scored a slice at a time.
+
+    Scores over the whole vocabulary are the largest thing in a step; a slice's are
+    dropped once used and worked out again on the way back.
+    """
+    lm = model.get_base_model()
     ids = torch.tensor([row["prompt"] + row["reply"]], device="cuda")
     n = len(row["reply"])
-    out = model(input_ids=ids, attention_mask=torch.ones_like(ids), logits_to_keep=n + 1)
-    return torch.nn.functional.cross_entropy(out.logits[0, :-1].float(), ids[0, -n:])
+    seen = lm.model(input_ids=ids, attention_mask=torch.ones_like(ids)).last_hidden_state
+    pairs = zip(seen[0, -n - 1 : -1].split(SLICE), ids[0, -n:].split(SLICE), strict=True)
+    return sum(checkpoint(slice_loss, lm.lm_head, h, w, use_reentrant=False) for h, w in pairs) / n
 
 
 @torch.no_grad()
@@ -115,7 +142,7 @@ def arguments() -> argparse.Namespace:
         "--steps", type=int, help="optimizer steps; one pass over the data if not given"
     )
     ap.add_argument("--accumulate", type=int, default=4)
-    ap.add_argument("--lr", type=float, default=5e-5)
+    ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--clip", type=float, default=0.5)
     ap.add_argument("--minutes", type=float, default=30, help="stop training after this long")
     ap.add_argument("--offload", action="store_true", help="keep activations in CPU memory")
@@ -180,6 +207,16 @@ class Trainer:
             self.log.append({"step": self.step, "loss": round(loss, 4)})
             self.recent = []
 
+    def try_heaviest(self, rows: list[dict]) -> None:
+        """The largest examples first, for nothing: a night that cannot fit ends at once."""
+        longest = max(rows, key=lambda r: len(r["prompt"]) + len(r["reply"]))
+        for row in (longest, max(rows, key=lambda r: len(r["reply"]))):
+            with saved_where(self.args.offload), self.acc.autocast():
+                loss = reply_loss(self.model, row)
+            loss.backward()
+            self.opt.zero_grad()
+        print(f"heaviest examples fit, peak {peak_gb()}GB", flush=True)
+
     def run(self, rows: list[dict]) -> None:
         self.start = time.time()
         for row in forever(rows, random.Random(0)):
@@ -211,6 +248,7 @@ def main() -> None:
     args.steps = args.steps or math.ceil(len(train) / args.accumulate)
 
     trainer = Trainer(args, load_model(args.base))
+    trainer.try_heaviest(train)
     before = held_loss(trainer.model, held)
     trainer.run(train)
     seconds = round(time.time() - trainer.start)
