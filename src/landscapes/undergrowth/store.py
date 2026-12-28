@@ -6,6 +6,8 @@ One SQLite database holds everything worth observing:
   - messages   the shared board agents use to leave notes for each other
   - journal    the one carry-over summary each agent writes at the end of a day
                (this is what "continue where you left off" reads the next day)
+  - transcripts  the whole conversation of an episode as the model saw it, which is
+               what the sleep phase learns from
   - finds      discoveries a synth shared with people, waiting for the Discord portal to
                post them (the incubator never talks to Discord itself)
 
@@ -59,6 +61,14 @@ CREATE TABLE IF NOT EXISTS journal (
     summary     TEXT,
     ts          TEXT,
     PRIMARY KEY (agent_id, day)
+);
+CREATE TABLE IF NOT EXISTS transcripts (
+    episode_id  INTEGER PRIMARY KEY,
+    agent_id    TEXT,
+    model       TEXT,
+    messages    TEXT,           -- JSON, exactly as the model was given them
+    tools       TEXT,           -- JSON tool schemas offered during the episode
+    ts          TEXT
 );
 CREATE TABLE IF NOT EXISTS finds (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -163,6 +173,25 @@ class Store:
                 "tool_result": (tool_result[:500] if tool_result else None),
             }
         )
+
+    def save_transcript(self, episode_id, agent_id, model, messages, tools) -> None:
+        """Keep an episode's conversation verbatim. Ollama's reply objects become plain dicts."""
+
+        def plain(obj):
+            return obj.model_dump(exclude_none=True) if hasattr(obj, "model_dump") else str(obj)
+
+        self.conn.execute(
+            "INSERT OR REPLACE INTO transcripts VALUES (?,?,?,?,?,?)",
+            (
+                episode_id,
+                agent_id,
+                model,
+                json.dumps(messages, ensure_ascii=False, default=plain),
+                json.dumps(tools, ensure_ascii=False),
+                _now(),
+            ),
+        )
+        self.conn.commit()
 
     # -- messages (the shared board) ----------------------------------------
     def write_message(self, from_agent, from_name, to_agent, content) -> int:

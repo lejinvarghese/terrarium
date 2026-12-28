@@ -308,6 +308,7 @@ def converse(
 
     reply = _final_text(history, model_name)
     store.end_episode(ep_id, rec.idx, rec.tool_calls, reply)
+    store.save_transcript(ep_id, agent_id, model_name, history, toolbox.schemas)
     if owns_store:
         store.close()
 
@@ -378,6 +379,8 @@ def run_episode(
     store.set_journal(agent_id, day, summary)
     rec.summary(summary)
     store.end_episode(ep_id, steps, rec.tool_calls, summary)
+    history.append({"role": "assistant", "content": summary})
+    store.save_transcript(ep_id, agent_id, model_name, history, toolbox.schemas)
 
     duration = time.time() - start
     if verbose:

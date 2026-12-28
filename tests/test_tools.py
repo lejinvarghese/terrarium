@@ -1,5 +1,7 @@
 """What an exploring synth can reach: notes go to synths, finds go to the Discord channel."""
 
+import json
+
 import pytest
 
 from src.landscapes.undergrowth import prompts
@@ -51,6 +53,33 @@ def test_notes_reach_a_synth_by_id_or_name(board, to):
     result = Toolbox(board, "A001", "Atlas").call("write_message", {"to": to, "content": "look"})
     assert result.startswith("Message left")
     assert board.notes[0][1] in {"A002", "all"}
+
+
+@pytest.mark.parametrize("to", ["Aria (A002)", "A002 (Aria)", "aria(a002)"])
+def test_a_name_and_id_that_agree_are_one_synth(board, to):
+    Toolbox(board, "A001", "Atlas").call("write_message", {"to": to, "content": "look"})
+    assert board.notes[0][1] == "A002"
+
+
+@pytest.mark.parametrize("to", ["Aria (A004)", "Quarks (cafe)"])
+def test_a_name_and_id_that_disagree_are_refused(board, to):
+    result = Toolbox(board, "A001", "Atlas").call("write_message", {"to": to, "content": "hi"})
+    assert "not a synth" in result and board.notes == []
+
+
+def test_a_transcript_keeps_the_conversation_and_the_tools_offered(tmp_path):
+    from ollama import Message
+
+    store = Store(tmp_path / "t.db", tmp_path / "logs")
+    call = Message.ToolCall(
+        function=Message.ToolCall.Function(name="web_search", arguments={"query": "moss"})
+    )
+    history = [{"role": "assistant", "content": "", "tool_calls": [call]}]
+    store.save_transcript(7, "A004", "m", history, [{"type": "function"}])
+    row = store.conn.execute("SELECT * FROM transcripts WHERE episode_id=7").fetchone()
+    kept = json.loads(row["messages"])[0]["tool_calls"][0]["function"]
+    assert kept == {"name": "web_search", "arguments": {"query": "moss"}}
+    store.close()
 
 
 @pytest.mark.parametrize("to", ["Danieliele (main)", "danielle", "main", "Ardis (danielle)", ""])

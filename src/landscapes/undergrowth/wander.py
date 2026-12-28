@@ -397,6 +397,8 @@ def run_walk(
     reflection = _reflect(history, model, walk)
     walk.finish(reflection)
     store.end_episode(ep_id, rec.idx, rec.tool_calls, reflection)
+    history.append({"role": "assistant", "content": reflection})
+    store.save_transcript(ep_id, agent_id, model, history, toolbox.schemas)
     return {"agent": agent_id, "stops": [s["place"] for s in walk.stops], "reflection": reflection}
 
 

@@ -463,8 +463,15 @@ class Toolbox:
 
     @staticmethod
     def _synth_id(to: str) -> str | None:
-        """A synth's id from its id or name, or "all". None for anything else."""
+        """A synth's id from its id, its name or both ("Aria (A002)"), or "all".
+
+        None for anything else, including a name and an id that belong to different synths.
+        """
         want = to.strip().lower()
+        pair = re.fullmatch(r"(\w+)\s*\((\w+)\)", want)
+        if pair:
+            found = {Toolbox._synth_id(part) for part in pair.groups()}
+            return found.pop() if len(found) == 1 else None
         if want == "all":
             return "all"
         for agent_id in agent_registry.list_agents():
