@@ -8,10 +8,13 @@ is computed only for the tokens being learned.
 """
 
 import argparse
+import ctypes
 import json
 import math
 import os
 import random
+import signal
+import sys
 import time
 from contextlib import nullcontext
 from pathlib import Path
@@ -181,8 +184,16 @@ def peak_gb() -> float:
     return round(torch.cuda.max_memory_allocated() / 2**30, 2)
 
 
+def leave_with_parent() -> None:
+    """End when the runner does. It holds the GPU lock, so outliving it would mean
+    training on a card that everyone else believes is free."""
+    if sys.platform == "linux":
+        ctypes.CDLL(None).prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
+
+
 def main() -> None:
     args = arguments()
+    leave_with_parent()
     torch.manual_seed(0)
     tok = AutoTokenizer.from_pretrained(args.base["hf"])
     train, held, skipped = load_rows(args.data, tok, args.base["max_tokens"])

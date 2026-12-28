@@ -23,6 +23,7 @@ from src.landscapes.undergrowth.sleep.base import (
 )
 from src.landscapes.undergrowth.sleep.dataset import build, describe
 from src.landscapes.undergrowth.sleep.evaluate import evaluate, passes, scenarios
+from src.landscapes.undergrowth.sleep.quiz import quiz, side_by_side
 from src.landscapes.undergrowth.sleep.rehearse import rehearse
 from src.landscapes.undergrowth.sleep.render import render_file
 
@@ -74,7 +75,18 @@ def _test(agent_id: str, tag: str, folder) -> bool:
     (folder / "eval.json").write_text(
         json.dumps({"before": before, "after": after}, indent=2, ensure_ascii=False)
     )
+    _quiz(agent_id, tag, folder)
     return passes(after, before)
+
+
+def _quiz(agent_id: str, tag: str, folder) -> None:
+    """What the synth knows of its world: base and context, then LoRA and context."""
+    base, tuned = quiz(agent_id, BASES[DEFAULT_BASE].tag), quiz(agent_id, tag)
+    (folder / "quiz.md").write_text(side_by_side(base, tuned))
+    (folder / "quiz.json").write_text(
+        json.dumps({"base": base, "lora": tuned}, indent=2, ensure_ascii=False)
+    )
+    _say("quiz", f"base {base['score']:.0%}, with LoRA {tuned['score']:.0%} (see quiz.md)")
 
 
 def night(agent_id: str, steps: int, minutes: float, offload: bool, wake: bool) -> bool:

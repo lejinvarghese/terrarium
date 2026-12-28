@@ -8,6 +8,7 @@ from src.landscapes.undergrowth.config import MODEL_NAME
 from src.landscapes.undergrowth.sleep import registry, serve
 from src.landscapes.undergrowth.sleep.base import DEFAULT_BASE
 from src.landscapes.undergrowth.sleep.evaluate import judge, passes
+from src.landscapes.undergrowth.sleep.quiz import _telling, right, side_by_side
 from src.landscapes.undergrowth.sleep.rehearse import PastWeb, _tally
 from src.landscapes.undergrowth.store import Store
 
@@ -109,3 +110,17 @@ def test_a_damaged_registry_means_the_base_model(tmp_path):
     path = tmp_path / "r.json"
     path.write_text(json.dumps({"A005": {}})[:-3])
     assert registry.model_for("A005", path=path) == MODEL_NAME
+
+
+def test_a_quiz_answer_must_name_what_the_place_is_really_for():
+    want = _telling("Intercom", "the message board where synths send each other findings")
+    q = {"want": want, "need": 2}
+    assert right(q, "It's the message board, where we leave findings for one another.")
+    assert not right(q, "Intercom is a hub where synths explore the landscape together.")
+
+
+def test_the_quiz_page_shows_both_answers():
+    entry = {"ask": "Where?", "right": [True], "in_context": False, "answers": ["Quarks"]}
+    miss = {**entry, "right": [False], "answers": ["A cafe"]}
+    page = side_by_side({"score": 0.0, "log": [miss]}, {"score": 1.0, "log": [entry]})
+    assert "**Base ✗** A cafe" in page and "**LoRA ✓** Quarks" in page

@@ -25,6 +25,10 @@ PYTHONPATH=. .venv/bin/python -m src.landscapes.undergrowth.sleep.run --agent A0
 | Test     | `evaluate.py` | Compares the new model with the synth's current one on tool use, including replays of real moments when a synth got a call wrong. Those episodes are never trained on.           |
 | Wake     | `registry.py` | Records the model each synth runs on. `model_for(agent_id)` is what exploring, walking, chatting and the bar ask; a synth with no LoRA for the current base gets the plain base. |
 
+After the test, `quiz.py` asks basic questions about the Undergrowth to the plain base and to the
+LoRA, both with the context a live chat has, and writes the answers side by side to `quiz.md`. It is
+there to be read; it does not decide whether a synth wakes on the LoRA.
+
 Everything a night produces is in `data/sleep/<agent>/<date>/`.
 
 Each night learns from two streams, shuffled together:

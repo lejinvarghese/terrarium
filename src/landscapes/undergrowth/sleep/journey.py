@@ -10,7 +10,7 @@ import re
 
 from src.landscapes.undergrowth.agents import agent_registry
 from src.landscapes.undergrowth.cafe import _similar
-from src.landscapes.undergrowth.config import CAFE_NAME
+from src.landscapes.undergrowth.config import CAFE_HOST, CAFE_NAME, LANDSCAPE_DISPLAY_NAME
 from src.landscapes.undergrowth.store import Store
 
 MAX_CALLS = 40  # an episode with more is a runaway loop, not a day's exploring
@@ -97,13 +97,29 @@ class Journey:
         return out
 
     def the_place(self) -> list[str]:
-        """The landscape itself: what has been built, why, and by whom."""
-        lines = [
-            f"{c['name']}: {c['purpose'] or ''} {c['blurb'] or ''} "
-            f"Built by {', '.join(map(_name, json.loads(c['founders'] or '[]'))) or 'all of us'}."
-            for c in self._rows("SELECT * FROM world_cells WHERE status='built'")
+        """The world itself: its name, who lives in it, and what has been built and why."""
+        cells = self._rows("SELECT * FROM world_cells WHERE status='built'")
+        everyone = [agent_registry.get_config(a) for a in agent_registry.list_agents()]
+        people = ", ".join(f"{c['name']} the {c['archetype']}" for c in everyone)
+        places = ", ".join(c["name"] for c in cells)
+        world = (
+            f"We live in {LANDSCAPE_DISPLAY_NAME}. The synths here are {people}. "
+            f"I am {self.name}. In the evenings we meet at {CAFE_NAME}, where {CAFE_HOST} tends "
+            f"the bar. We build the landscape together, and so far it has these places: {places}."
+        )
+        neighbours = [
+            f"{c['name']} ({c['id']}) is the {c['archetype']} among the synths of "
+            f"{LANDSCAPE_DISPLAY_NAME}. What draws {c['name']}: {', '.join(c['interests'])}."
+            for c in everyone
+            if c["id"] != self.agent_id
         ]
-        return ["The places in our landscape.\n\n" + "\n".join(lines)] if lines else []
+        built = [
+            f"{c['name']} is a place in {LANDSCAPE_DISPLAY_NAME}: {c['purpose'] or ''} "
+            f"{c['blurb'] or ''} "
+            f"Built by {', '.join(map(_name, json.loads(c['founders'] or '[]'))) or 'all of us'}."
+            for c in cells
+        ]
+        return [world, *neighbours, *built]
 
     def everything(self) -> list[dict]:
         told = {
