@@ -141,7 +141,7 @@ def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, 
 @click.command()
 @click.option("--agent", type=click.Choice(agent_registry.list_agents()), required=True)
 @click.option("--base", type=click.Choice(list(BASES)), default=DEFAULT_BASE)
-@click.option("--steps", type=int, help="Optimizer steps; whole passes over the data if not given.")
+@click.option("--steps", type=int, help="Optimizer steps; a full night if not given.")
 @click.option("--minutes", default=40.0, help="Stop training after this long.")
 @click.option("--offload/--no-offload", default=True, help="Keep activations in CPU memory.")
 @click.option("--wake/--no-wake", default=True, help="Attach the LoRA unless it does harm.")

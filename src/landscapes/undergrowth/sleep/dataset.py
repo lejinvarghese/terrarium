@@ -56,6 +56,7 @@ SHARED = {
 CAFE_LINES = 24
 VISITS = 8
 SLIPS = 16
+OWN_TURNS = 320  # a long history is sampled, so its memories are not crowded out
 DAYS = 30  # whole explorations learned in one night
 MEMORIES = 80  # pieces of plain-text memory learned alongside them
 FIRST_MOVES = 12  # enough to start from today's goal and not from yesterday's journal
@@ -381,7 +382,8 @@ def build(agent_id: str, seed: int = 0, db_path: Path = DB_PATH) -> list[dict]:
         told = b.facts()
         later = [e for e in b.examples if not _first_move(e) and e["source"] != "moved on"]
         first = [e for e in b.examples if _first_move(e)]
-        examples = later + rng.sample(first, min(FIRST_MOVES, len(first)))
+        examples = rng.sample(later, min(OWN_TURNS, len(later)))
+        examples += rng.sample(first, min(FIRST_MOVES, len(first)))
         examples += _some(b.examples, "moved on", MOVED_ON, rng) + told
         examples += shared_calls(store, agent_id, rng)
         lived = Journey(store, agent_id).everything()

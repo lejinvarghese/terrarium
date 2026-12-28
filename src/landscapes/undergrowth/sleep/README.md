@@ -32,7 +32,8 @@ A synth wakes on its latest LoRA, whether or not it scores better. It is held ba
 shows it clearly worse than the plain base (`harm` in `evaluate.py`); the synth then keeps the LoRA it
 had. The quiz decides nothing.
 
-One night is a small nudge. Every night's scores are added to `data/sleep/<agent>/history.jsonl`, for
+One night is a small nudge: about 600 examples for every synth. A long history is sampled down to
+that, and a short one is gone over up to three times. Every night's scores are added to `data/sleep/<agent>/history.jsonl`, for
 both the LoRA and the plain base, so progress can be followed over months.
 
 Everything a night produces is in `data/sleep/<agent>/<date>-<base>/`.

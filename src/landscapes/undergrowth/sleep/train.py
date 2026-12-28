@@ -31,6 +31,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 from transformers.integrations import sdpa_attention  # noqa: E402
 
 FULL_NIGHT = 600  # examples seen in a night; fewer than this are gone over again
+MOST_PASSES = 3
 SLICE = 96  # tokens scored at once
 
 
@@ -143,9 +144,7 @@ def arguments() -> argparse.Namespace:
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--base", type=json.loads, required=True, help="BaseModel as JSON")
-    ap.add_argument(
-        "--steps", type=int, help="optimizer steps; whole passes over the data if not given"
-    )
+    ap.add_argument("--steps", type=int, help="optimizer steps; a full night if not given")
     ap.add_argument("--accumulate", type=int, default=4)
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--clip", type=float, default=0.5)
@@ -154,9 +153,9 @@ def arguments() -> argparse.Namespace:
     return ap.parse_args()
 
 
-def passes(examples: int) -> int:
-    """How often a night goes over its data: more often when a synth has lived little."""
-    return min(3, max(1, round(FULL_NIGHT / examples)))
+def night_steps(examples: int, accumulate: int) -> int:
+    """About the same amount of practice for everyone: little data is gone over again."""
+    return math.ceil(min(FULL_NIGHT, MOST_PASSES * examples) / accumulate)
 
 
 def schedule(steps: int):
@@ -255,7 +254,7 @@ def main() -> None:
     train, held, skipped = load_rows(args.data, tok, args.base["max_tokens"], args.base["bos"])
     print(f"{len(train)} train, {len(held)} held, {skipped} too long", flush=True)
 
-    args.steps = args.steps or math.ceil(passes(len(train)) * len(train) / args.accumulate)
+    args.steps = args.steps or night_steps(len(train), args.accumulate)
 
     trainer = Trainer(args, load_model(args.base))
     trainer.try_heaviest(train)
