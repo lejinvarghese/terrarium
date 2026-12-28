@@ -1,4 +1,4 @@
-"""Waking up: which model a synth runs on, and how a night's report is scored."""
+"""Waking up: which model a synth runs on, and what counts as a LoRA doing harm."""
 
 import json
 
@@ -7,7 +7,7 @@ import pytest
 from src.landscapes.undergrowth.config import MODEL_NAME
 from src.landscapes.undergrowth.sleep import registry, run, serve
 from src.landscapes.undergrowth.sleep.base import BASES, DEFAULT_BASE
-from src.landscapes.undergrowth.sleep.evaluate import judge
+from src.landscapes.undergrowth.sleep.evaluate import harm, judge
 from src.landscapes.undergrowth.sleep.quiz import _telling, right, side_by_side
 from src.landscapes.undergrowth.sleep.rehearse import PastWeb, _tally
 from src.landscapes.undergrowth.store import Store
@@ -24,7 +24,8 @@ def test_a_synth_wakes_on_its_own_model_and_the_rest_on_the_base(tmp_path):
     assert registry.model_for("A005", asked="llama3.2:3b", path=path) == "llama3.2:3b"
 
 
-def test_every_night_is_woken_on_before_it_is_tested(monkeypatch, tmp_path):
+@pytest.mark.parametrize(("worse", "attached"), [([], [TAG]), (["tool calls"], [])])
+def test_the_latest_night_is_used_unless_it_does_harm(monkeypatch, tmp_path, worse, attached):
     done = []
     monkeypatch.setattr(run, "SLEEP_DIR", tmp_path)
     for name in ("ensure_base", "ensure_weights", "prune"):
@@ -32,11 +33,10 @@ def test_every_night_is_woken_on_before_it_is_tested(monkeypatch, tmp_path):
     monkeypatch.setattr(run, "_gather", lambda *a: None)
     monkeypatch.setattr(run, "_train", lambda *a: {})
     monkeypatch.setattr(run.serve, "register", lambda *a: TAG)
-    monkeypatch.setattr(run.registry, "load", dict)
-    monkeypatch.setattr(run.registry, "attach", lambda *a: done.append(("attach", a[2])))
-    monkeypatch.setattr(run, "_test", lambda *a: done.append(("test", a[3])))
+    monkeypatch.setattr(run, "_test", lambda *a: worse)
+    monkeypatch.setattr(run.registry, "attach", lambda *a: done.append(a[2]))
     run.night("A005", BASES[DEFAULT_BASE], None, 1, True, True)
-    assert done == [("attach", TAG), ("test", TAG)]
+    assert done == attached
 
 
 def test_a_lora_for_another_base_is_not_used(tmp_path):
@@ -87,6 +87,27 @@ def test_calls_are_judged_as_the_model_wrote_them(call, ok):
 
 def test_a_call_typed_as_prose_fails():
     assert not judge(SCENE, 'write_message("A002", "hi")', [])["ok"]
+
+
+def result(score=0.7, calls=20, repeat_rate=0.1, prose_rate=0.0, on_goal=5):
+    day = {"calls": calls, "repeat_rate": repeat_rate, "prose_rate": prose_rate, "on_goal": on_goal}
+    return {"score": score, "rehearsal": day}
+
+
+@pytest.mark.parametrize(
+    ("new", "worse"),
+    [
+        (result(), []),
+        (result(score=0.62, repeat_rate=0.2, on_goal=3), []),
+        (result(score=0.55), ["tool calls"]),
+        (result(repeat_rate=0.4), ["going in circles"]),
+        (result(prose_rate=0.3), ["calls typed as prose"]),
+        (result(on_goal=2), ["ignoring the goal"]),
+        (result(calls=5), ["doing too little"]),
+    ],
+)
+def test_only_clear_harm_holds_a_lora_back(new, worse):
+    assert harm(new, result()) == worse
 
 
 def test_a_rehearsal_plays_back_past_pages_and_counts_repeats(tmp_path):

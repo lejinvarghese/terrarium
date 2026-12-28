@@ -198,3 +198,22 @@ def evaluate(model: str, cases: list[dict]) -> dict:
         "by_kind": {k: f"{sum(v)}/{len(v)}" for k, v in kinds.items()},
         "log": log,
     }
+
+
+# How far a LoRA may fall behind the plain base. Wide, since one night's tests are small and noisy.
+SCORE_DROP = 0.10
+RATE_RISE = 0.15
+GOAL_DROP = 2
+
+
+def harm(new: dict, plain: dict) -> list[str]:
+    """What the LoRA does clearly worse than no LoRA at all. Standing still is fine."""
+    a, b = new["rehearsal"], plain["rehearsal"]
+    checks = {
+        "tool calls": new["score"] < plain["score"] - SCORE_DROP,
+        "going in circles": a["repeat_rate"] > b["repeat_rate"] + RATE_RISE,
+        "calls typed as prose": a["prose_rate"] > b["prose_rate"] + RATE_RISE,
+        "ignoring the goal": a["on_goal"] < b["on_goal"] - GOAL_DROP,
+        "doing too little": a["calls"] < b["calls"] / 2,
+    }
+    return [what for what, worse in checks.items() if worse]

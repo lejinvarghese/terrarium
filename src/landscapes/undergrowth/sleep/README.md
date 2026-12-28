@@ -22,14 +22,15 @@ PYTHONPATH=. .venv/bin/python -m src.landscapes.undergrowth.sleep.run --agent A0
 | Render   | `render.py`   | Has Ollama render every example, so training text is exactly what the model sees at run time.                                                                                    |
 | Train    | `train.py`    | QLoRA with Accelerate and PEFT in `.venv-sleep`, holding the GPU lock.                                                                                                           |
 | Register | `serve.py`    | Converts the adapter to GGUF and adds it to Ollama as `synth-<id>:<base>-<date>`. Keeps the last seven nights.                                                                   |
-| Test     | `evaluate.py` | Compares the new model with the synth's current one on tool use, including replays of real moments when a synth got a call wrong. Those episodes are never trained on.           |
+| Test     | `evaluate.py` | Compares the new model with the plain base on tool use, including replays of real moments when a synth got a call wrong. Those episodes are never trained on.                    |
 | Wake     | `registry.py` | Records the model each synth runs on. `model_for(agent_id)` is what exploring, walking, chatting and the bar ask; a synth with no LoRA for the current base gets the plain base. |
 
 After the test, `quiz.py` asks basic questions about the Undergrowth to the plain base and to the
 LoRA, both with the context a live chat has, and writes the answers side by side to `quiz.md`.
 
-A synth always wakes on its latest LoRA. The test and the quiz are reports to read; neither decides
-anything.
+A synth wakes on its latest LoRA, whether or not it scores better. It is held back only when the test
+shows it clearly worse than the plain base (`harm` in `evaluate.py`); the synth then keeps the LoRA it
+had. The quiz decides nothing.
 
 Everything a night produces is in `data/sleep/<agent>/<date>-<base>/`.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One synth's night: gather, train, register, wake on the result, and report how it does.
+"""One synth's night: gather, train, register, test, and wake on the result unless it does harm.
 
 python -m src.landscapes.undergrowth.sleep.run --agent A005
 """
@@ -22,7 +22,7 @@ from src.landscapes.undergrowth.sleep.base import (
     BaseModel,
 )
 from src.landscapes.undergrowth.sleep.dataset import build, describe
-from src.landscapes.undergrowth.sleep.evaluate import evaluate, scenarios
+from src.landscapes.undergrowth.sleep.evaluate import evaluate, harm, scenarios
 from src.landscapes.undergrowth.sleep.quiz import quiz, side_by_side
 from src.landscapes.undergrowth.sleep.rehearse import rehearse
 from src.landscapes.undergrowth.sleep.render import render_file
@@ -65,23 +65,19 @@ def _gather(agent_id: str, base: BaseModel, folder) -> None:
     render_file(base, examples, folder / "rendered.jsonl")
 
 
-def _previous(agent_id: str, base: BaseModel, tag: str) -> str:
-    """The model to compare tonight's with: last night's LoRA, or the plain base."""
-    current = registry.load().get(agent_id, {})
-    same = current.get("base") == base.key and current["tag"] != tag
-    return current["tag"] if same else base.tag
-
-
-def _test(agent_id: str, base: BaseModel, old: str, tag: str, folder) -> None:
-    """A report on the new model beside the old one. It decides nothing."""
+def _test(agent_id: str, base: BaseModel, tag: str, folder) -> list[str]:
+    """What the new model does clearly worse than the plain base, if anything."""
     cases = scenarios(agent_id)
-    before, after = ({**evaluate(m, cases), "rehearsal": rehearse(agent_id, m)} for m in (old, tag))
+    before, after = (
+        {**evaluate(m, cases), "rehearsal": rehearse(agent_id, m)} for m in (base.tag, tag)
+    )
     _say("before", _brief(before))
     _say("after", _brief(after))
     (folder / "eval.json").write_text(
         json.dumps({"before": before, "after": after}, indent=2, ensure_ascii=False)
     )
     _quiz(agent_id, base, tag, folder)
+    return harm(after, before)
 
 
 def _quiz(agent_id: str, base: BaseModel, tag: str, folder) -> None:
@@ -107,12 +103,13 @@ def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, 
     tag = serve.register(agent_id, base, today, folder / "adapter")
     _say("registered", tag)
 
-    old = _previous(agent_id, base, tag)
-    if wake:
+    worse = _test(agent_id, base, tag, folder)
+    if worse:
+        _say("held back", ", ".join(worse))
+    if wake and not worse:
         registry.attach(agent_id, today, tag, base.key)
-        _say("woke on", tag)
-    _test(agent_id, base, old, tag, folder)
     serve.prune(agent_id)
+    _say("runs on", registry.model_for(agent_id))
 
 
 @click.command()
@@ -121,7 +118,7 @@ def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, 
 @click.option("--steps", type=int, help="Optimizer steps; one pass over the data if not given.")
 @click.option("--minutes", default=30.0, help="Stop training after this long.")
 @click.option("--offload/--no-offload", default=True, help="Keep activations in CPU memory.")
-@click.option("--wake/--no-wake", default=True, help="Attach the new LoRA.")
+@click.option("--wake/--no-wake", default=True, help="Attach the LoRA unless it does harm.")
 def main(agent, base, steps, minutes, offload, wake):
     """Synths keep running on the default base: a LoRA for another one is only tried out."""
     night(agent, BASES[base], steps, minutes, offload, wake and base == DEFAULT_BASE)
