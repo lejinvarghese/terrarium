@@ -85,11 +85,11 @@ def tag_for(agent_id: str, base: BaseModel, night: str) -> str:
 def register(agent_id: str, base: BaseModel, night: str, adapter: Path) -> str:
     """Convert an adapter and register it on top of the base."""
     gguf = adapter.parent / "adapter.gguf"
+    cmd = [str(TRAIN_PYTHON), str(CONVERTER), str(adapter), "--outfile", str(gguf)]
+    if base.slim:
+        cmd += ["--base", base.weights]
     done = subprocess.run(
-        [str(TRAIN_PYTHON), str(CONVERTER), str(adapter), "--outfile", str(gguf)],
-        capture_output=True,
-        text=True,
-        env={**os.environ, "HF_HUB_OFFLINE": "1"},
+        cmd, capture_output=True, text=True, env={**os.environ, "HF_HUB_OFFLINE": "1"}
     )
     if done.returncode:
         raise RuntimeError(f"adapter conversion: {done.stderr.strip()[-400:]}")
