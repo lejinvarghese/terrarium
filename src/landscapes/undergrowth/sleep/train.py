@@ -30,7 +30,7 @@ from torch.utils.checkpoint import checkpoint  # noqa: E402
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig  # noqa: E402
 from transformers.integrations import sdpa_attention  # noqa: E402
 
-FULL_NIGHT = 600  # examples seen in a night; fewer than this are gone over again
+FULL_NIGHT = 600  # fewer examples than this are gone over again, to give a night enough practice
 MOST_PASSES = 3
 SLICE = 96  # tokens scored at once
 
@@ -154,8 +154,8 @@ def arguments() -> argparse.Namespace:
 
 
 def night_steps(examples: int, accumulate: int) -> int:
-    """About the same amount of practice for everyone: little data is gone over again."""
-    return math.ceil(min(FULL_NIGHT, MOST_PASSES * examples) / accumulate)
+    """Everything at least once, and little data gone over again."""
+    return math.ceil(max(examples, min(FULL_NIGHT, MOST_PASSES * examples)) / accumulate)
 
 
 def schedule(steps: int):

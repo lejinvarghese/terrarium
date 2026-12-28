@@ -53,13 +53,8 @@ SHARED = {
     "say": 36,  # knowing when to stop and react matters as much as calling well
     "moved on": 10,
 }
-CAFE_LINES = 24
 VISITS = 8
 SLIPS = 16
-OWN_TURNS = 320  # a long history is sampled, so its memories are not crowded out
-DAYS = 30  # whole explorations learned in one night
-MEMORIES = 80  # pieces of plain-text memory learned alongside them
-FIRST_MOVES = 12  # enough to start from today's goal and not from yesterday's journal
 MOVED_ON = 12  # turns that go somewhere new after an accidental repeat
 NUDGES = {
     "web_search": (FOLLOWUP_PROMPTS[0], FOLLOWUP_PROMPTS[1], FOLLOWUP_PROMPTS[4]),
@@ -281,7 +276,7 @@ class Builder:
             heard = [q["content"] for q in [*before, *(p for p, _ in kept)]]
             if before and not any(_similar(post["content"], h) for h in heard):
                 kept.append((post, before))
-        for post, before in self.rng.sample(kept, min(CAFE_LINES, len(kept))):
+        for post, before in kept:
             self._cafe_line(post, before)
 
     def _cafe_line(self, post: dict, before: list[dict]) -> None:
@@ -380,15 +375,11 @@ def build(agent_id: str, seed: int = 0, db_path: Path = DB_PATH) -> list[dict]:
         b.cafe()
         b.walks()
         told = b.facts()
-        later = [e for e in b.examples if not _first_move(e) and e["source"] != "moved on"]
-        first = [e for e in b.examples if _first_move(e)]
-        examples = rng.sample(later, min(OWN_TURNS, len(later)))
-        examples += rng.sample(first, min(FIRST_MOVES, len(first)))
+        # All that a synth lived is kept; only made-up and borrowed examples are limited.
+        examples = [e for e in b.examples if e["source"] != "moved on"]
         examples += _some(b.examples, "moved on", MOVED_ON, rng) + told
         examples += shared_calls(store, agent_id, rng)
-        lived = Journey(store, agent_id).everything()
-        examples += rng.sample(lived, min(MEMORIES, len(lived)))
-        examples += rng.sample(b.days, min(DAYS, len(b.days)))
+        examples += Journey(store, agent_id).everything() + b.days
     groups = sorted({f"{e['synth']}{e['group']}" for e in examples})
     held = set(rng.sample(groups, max(1, len(groups) // 10)))
     for e in examples:
