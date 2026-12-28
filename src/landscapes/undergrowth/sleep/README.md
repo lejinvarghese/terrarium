@@ -26,10 +26,12 @@ PYTHONPATH=. .venv/bin/python -m src.landscapes.undergrowth.sleep.run --agent A0
 | Wake     | `registry.py` | Records the model each synth runs on. `model_for(agent_id)` is what exploring, walking, chatting and the bar ask; a synth with no LoRA for the current base gets the plain base. |
 
 After the test, `quiz.py` asks basic questions about the Undergrowth to the plain base and to the
-LoRA, both with the context a live chat has, and writes the answers side by side to `quiz.md`. It is
-there to be read; it does not decide whether a synth wakes on the LoRA.
+LoRA, both with the context a live chat has, and writes the answers side by side to `quiz.md`.
 
-Everything a night produces is in `data/sleep/<agent>/<date>/`.
+A synth always wakes on its latest LoRA. The test and the quiz are reports to read; neither decides
+anything.
+
+Everything a night produces is in `data/sleep/<agent>/<date>-<base>/`.
 
 Each night learns from two streams, shuffled together:
 
@@ -44,3 +46,8 @@ A call the cleaning step cannot put right is dropped from both.
 **Changing the base model:** add a profile to `BASES` in `base.py`, point `DEFAULT_BASE` and
 `config.MODEL_NAME` at it, and run each synth again. Examples are stored as plain messages, and a
 LoRA made for another base is ignored.
+
+**The bases:** synths run on Qwen2.5 3B, and Qwen3.5 4B is the planned next one. `--base qwen3.5-4b`
+tries a night on it without attaching anything. `slim.py` extracts the language half of a
+vision-language base, which LFM2.5 needs. `facts.py` retells the core facts of the landscape in
+varied wording each night.
