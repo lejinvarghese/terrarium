@@ -37,6 +37,7 @@ from src.landscapes.undergrowth.config import (
     WANDER_STEPS,
 )
 from src.landscapes.undergrowth.explore import SHARE_FOR, _chat, _Recorder, _turn
+from src.landscapes.undergrowth.sleep.registry import model_for
 from src.landscapes.undergrowth.store import Store
 from src.landscapes.undergrowth.tools import Toolbox
 from src.landscapes.undergrowth.visits import HOME, NOT_VISITABLE, Visits
@@ -376,6 +377,7 @@ def run_walk(
 ) -> dict:
     """One synth's walk for the day."""
     cfg = agent_registry.get_config(agent_id)
+    model = model_for(agent_id, model)
     walk = Walk(store, world, visits, agent_id, day)
     toolbox = Toolbox(store, agent_id, cfg["name"], share=SHARE_FOR["channel"], extra=walk)
     ep_id = store.start_episode(agent_id, cfg["name"], f"[wander] {day}", day)
@@ -442,7 +444,7 @@ def _line_for(
     user += f"Your line, as {cfg['name']} (refer to something specific, not the place in general):"
     try:
         resp = _chat(
-            model=model,
+            model=model_for(agent_id, model),
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             options=GATHER_OPTIONS,
         )

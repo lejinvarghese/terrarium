@@ -1,0 +1,81 @@
+"""From a trained adapter to a model Ollama can run, and back out again when it is old."""
+
+import os
+import re
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import ollama
+
+from src.landscapes.undergrowth.sleep import registry
+from src.landscapes.undergrowth.sleep.base import CONVERTER, KEEP_NIGHTS, TRAIN_PYTHON, BaseModel
+
+
+def _create(tag: str, modelfile: str) -> None:
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "Modelfile"
+        path.write_text(modelfile)
+        done = subprocess.run(
+            ["ollama", "create", tag, "-f", str(path)], capture_output=True, text=True
+        )
+    if done.returncode:
+        raise RuntimeError(f"ollama create {tag}: {done.stderr.strip()[-400:]}")
+
+
+def installed() -> set[str]:
+    return {m.model for m in ollama.list().models}
+
+
+def ensure_base(base: BaseModel) -> str:
+    """The base with its template corrected, made once."""
+    if base.tag not in installed():
+        lines = f"FROM {base.ollama}\n"
+        if base.template_fix:
+            template = ollama.show(base.ollama).template
+            old, new = base.template_fix
+            if old not in template:
+                raise RuntimeError(f"{base.key}: the template no longer has the text to correct")
+            lines += f'TEMPLATE """{template.replace(old, new)}"""\n'
+        _create(base.tag, lines)
+    return base.tag
+
+
+def unload() -> None:
+    """Free the GPU of whatever Ollama is holding."""
+    for m in ollama.ps().models:
+        ollama.generate(model=m.model, keep_alive=0)
+
+
+def tag_for(agent_id: str, base: BaseModel, night: str) -> str:
+    return f"synth-{agent_id.lower()}:{base.key}-{night}"
+
+
+def register(agent_id: str, base: BaseModel, night: str, adapter: Path) -> str:
+    """Convert an adapter and register it on top of the base."""
+    gguf = adapter.parent / "adapter.gguf"
+    done = subprocess.run(
+        [str(TRAIN_PYTHON), str(CONVERTER), str(adapter), "--outfile", str(gguf)],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "HF_HUB_OFFLINE": "1"},
+    )
+    if done.returncode:
+        raise RuntimeError(f"adapter conversion: {done.stderr.strip()[-400:]}")
+    tag = tag_for(agent_id, base, night)
+    _create(tag, f"FROM {ensure_base(base)}\nADAPTER {gguf}\n")
+    return tag
+
+
+def prune(agent_id: str, keep: int = KEEP_NIGHTS) -> list[str]:
+    """Drop all but the newest nights from Ollama; never the one a synth is using."""
+    dated = re.compile(rf"^synth-{agent_id.lower()}:.+-(\d{{4}}-\d{{2}}-\d{{2}})$")
+    nights = sorted(
+        ((m.group(1), t) for t in installed() if (m := dated.match(t))),
+        reverse=True,
+    )
+    in_use = registry.load().get(agent_id, {}).get("tag")
+    old = [t for _, t in nights[keep:] if t != in_use]
+    for tag in old:
+        ollama.delete(tag)
+    return old

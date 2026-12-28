@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""QLoRA on one small GPU. Runs in .venv-sleep, apart from the rest of the project.
+
+The base stays on the GPU in 4-bit. Checkpointed activations wait in CPU memory
+(--offload), and the vocabulary projection, the largest single tensor in a step,
+is computed only for the tokens being learned.
+"""
+
+import argparse
+import json
+import math
+import os
+import random
+import time
+from contextlib import nullcontext
+from pathlib import Path
+
+os.environ["USE_HUB_KERNELS"] = "NO"  # never fetch compiled code while the house sleeps
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+
+import torch  # noqa: E402
+from accelerate import Accelerator  # noqa: E402
+from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training  # noqa: E402
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig  # noqa: E402
+
+
+def load_rows(path: Path, tok, max_tokens: int) -> tuple[list[dict], list[dict], int]:
+    train, held, skipped = [], [], 0
+    for line in path.open():
+        row = json.loads(line)
+        prompt = tok(row["prompt"], add_special_tokens=False)["input_ids"]
+        reply = tok(row["completion"], add_special_tokens=False)["input_ids"]
+        if len(prompt) + len(reply) > max_tokens:
+            skipped += 1
+            continue
+        (train if row["split"] == "train" else held).append({"prompt": prompt, "reply": reply})
+    return train, held, skipped
+
+
+def load_model(cfg: dict):
+    quant = BitsAndBytesConfig(
+        load_in_4bit=True,
+        bnb_4bit_quant_type="nf4",
+        bnb_4bit_use_double_quant=True,
+        bnb_4bit_compute_dtype=torch.float16,
+    )
+    model = AutoModelForCausalLM.from_pretrained(
+        cfg["hf"], quantization_config=quant, device_map={"": 0}, dtype=torch.float16
+    )
+    model.config.use_cache = False
+    model = prepare_model_for_kbit_training(
+        model, gradient_checkpointing_kwargs={"use_reentrant": False}
+    )
+    # The step above widens everything not in 4-bit. The vocabulary table is not trained, and
+    # at 32 bits it takes a fifth of a 6 GB card.
+    for table in (model.get_input_embeddings(), model.get_output_embeddings()):
+        table.half()
+    lora = LoraConfig(
+        r=cfg["rank"],
+        lora_alpha=cfg["alpha"],
+        lora_dropout=cfg["dropout"],
+        target_modules=list(cfg["targets"]),
+        task_type="CAUSAL_LM",
+    )
+    model = get_peft_model(model, lora)
+    for p in model.parameters():
+        if p.requires_grad:
+            p.data = p.data.float()
+    return model
+
+
+def reply_loss(model, row: dict) -> torch.Tensor:
+    ids = torch.tensor([row["prompt"] + row["reply"]], device="cuda")
+    n = len(row["reply"])
+    out = model(input_ids=ids, attention_mask=torch.ones_like(ids), logits_to_keep=n + 1)
+    return torch.nn.functional.cross_entropy(out.logits[0, :-1].float(), ids[0, -n:])
+
+
+@torch.no_grad()
+def held_loss(model, rows: list[dict]) -> float | None:
+    if not rows:
+        return None
+    model.eval()
+    with torch.autocast("cuda", dtype=torch.float16):
+        losses = [reply_loss(model, r).item() for r in rows]
+    model.train()
+    return sum(losses) / len(losses)
+
+
+def arguments() -> argparse.Namespace:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--base", type=json.loads, required=True, help="BaseModel as JSON")
+    ap.add_argument("--steps", type=int, default=60, help="optimizer steps")
+    ap.add_argument("--accumulate", type=int, default=4)
+    ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--clip", type=float, default=0.5)
+    ap.add_argument("--minutes", type=float, default=30, help="stop training after this long")
+    ap.add_argument("--offload", action="store_true", help="keep activations in CPU memory")
+    return ap.parse_args()
+
+
+def schedule(steps: int):
+    """Learning rate over the run: a short warm-up, then a cosine down to nothing."""
+    warmup = max(1, steps // 10)
+    return lambda s: min((s + 1) / warmup, 0.5 * (1 + math.cos(math.pi * min(1, s / steps))))
+
+
+def forever(rows: list[dict], rng: random.Random):
+    while True:
+        yield from rng.sample(rows, len(rows))
+
+
+def saved_where(offload: bool):
+    if offload:
+        return torch.autograd.graph.save_on_cpu(pin_memory=True)
+    return nullcontext()
+
+
+class Trainer:
+    """The training loop and its log."""
+
+    def __init__(self, args: argparse.Namespace, model):
+        self.args = args
+        self.acc = Accelerator(mixed_precision="fp16", gradient_accumulation_steps=args.accumulate)
+        self.params = [p for p in model.parameters() if p.requires_grad]
+        opt = torch.optim.AdamW(self.params, lr=args.lr, weight_decay=0.01)
+        self.rate = torch.optim.lr_scheduler.LambdaLR(opt, schedule(args.steps))
+        self.model, self.opt = self.acc.prepare(model, opt)
+        self.model.train()
+        self.step, self.start = 0, time.time()
+        self.recent: list[float] = []
+        self.log: list[dict] = []
+
+    def learn(self, row: dict) -> None:
+        with self.acc.accumulate(self.model):
+            with saved_where(self.args.offload), self.acc.autocast():
+                loss = reply_loss(self.model, row)
+            self.acc.backward(loss)
+            self.recent.append(loss.item())
+            if self.acc.sync_gradients:
+                self.acc.clip_grad_norm_(self.params, self.args.clip)
+            self.opt.step()
+            self.opt.zero_grad()
+        if self.acc.sync_gradients:
+            self._stepped()
+
+    def _stepped(self) -> None:
+        if not self.opt.step_was_skipped:
+            self.rate.step()
+        self.step += 1
+        if self.step % 5 == 0 or self.step == 1:
+            loss = sum(self.recent) / len(self.recent)
+            pace = (time.time() - self.start) / self.step
+            print(
+                f"step {self.step} loss {loss:.3f} {pace:.1f}s/step peak {peak_gb()}GB", flush=True
+            )
+            self.log.append({"step": self.step, "loss": round(loss, 4)})
+            self.recent = []
+
+    def run(self, rows: list[dict]) -> None:
+        self.start = time.time()
+        for row in forever(rows, random.Random(0)):
+            late = time.time() - self.start > self.args.minutes * 60
+            if self.step >= self.args.steps or late:
+                return
+            self.learn(row)
+
+
+def peak_gb() -> float:
+    return round(torch.cuda.max_memory_allocated() / 2**30, 2)
+
+
+def main() -> None:
+    args = arguments()
+    torch.manual_seed(0)
+    tok = AutoTokenizer.from_pretrained(args.base["hf"])
+    train, held, skipped = load_rows(args.data, tok, args.base["max_tokens"])
+    print(f"{len(train)} train, {len(held)} held, {skipped} too long", flush=True)
+
+    trainer = Trainer(args, load_model(args.base))
+    before = held_loss(trainer.model, held)
+    trainer.run(train)
+    seconds = round(time.time() - trainer.start)
+    after = held_loss(trainer.model, held)
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    trainer.acc.unwrap_model(trainer.model).save_pretrained(args.out)
+    report = {
+        "steps": trainer.step,
+        "seconds": seconds,
+        "examples": len(train),
+        "held_before": before,
+        "held_after": after,
+        "peak_gb": peak_gb(),
+        "log": trainer.log,
+    }
+    (args.out / "report.json").write_text(json.dumps(report, indent=2))
+    print(json.dumps({k: v for k, v in report.items() if k != "log"}), flush=True)
+
+
+if __name__ == "__main__":
+    main()

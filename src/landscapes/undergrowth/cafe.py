@@ -54,6 +54,7 @@ from src.landscapes.undergrowth.config import (
     MODEL_NAME,
 )
 from src.landscapes.undergrowth.council import Council
+from src.landscapes.undergrowth.sleep.registry import model_for
 from src.landscapes.undergrowth.world import World
 
 log = logging.getLogger("cafe")
@@ -495,7 +496,9 @@ class Cafe:
     def _generate(self, agent: str, table_id) -> dict | None:
         """One model call, parsed; None when the turn should be skipped."""
         try:
-            raw = self.chat(self.model, self._turn_messages(agent, table_id), TURN_SCHEMA)
+            raw = self.chat(
+                model_for(agent, self.model), self._turn_messages(agent, table_id), TURN_SCHEMA
+            )
         except Exception as e:  # model hiccup: skip the turn, don't end the evening
             log.warning("turn failed for %s: %s", agent, e)
             return None

@@ -34,6 +34,7 @@ from src.landscapes.undergrowth.config import (
     MODEL_OPTIONS,
     REFLECTION_PROMPT,
 )
+from src.landscapes.undergrowth.sleep.registry import model_for
 from src.landscapes.undergrowth.store import Store
 from src.landscapes.undergrowth.tools import Toolbox
 from src.landscapes.undergrowth.visits import HOME, Visits
@@ -280,6 +281,7 @@ def converse(
     reply anywhere other than here. The return value is the reply itself.
     """
     cfg = agent_registry.get_config(agent_id)
+    model_name = model_for(agent_id, model_name)
     owns_store = store is None
     store = store or Store()
     toolbox = Toolbox(store, agent_id, cfg["name"], allow=CONVERSE_TOOLS)
@@ -338,6 +340,7 @@ def run_episode(
     channel, "telegram" messages a person, None shares nowhere.
     """
     cfg = agent_registry.get_config(agent_id)
+    model_name = model_for(agent_id, model_name)
     owns_store = store is None
     store = store or Store()
     from datetime import date

@@ -1,0 +1,38 @@
+"""Which model each synth wakes up as.
+
+One JSON file. A synth without a LoRA, or whose LoRA was trained for another
+base, runs on the landscape's plain model.
+"""
+
+import json
+from pathlib import Path
+
+from src.landscapes.undergrowth.config import MODEL_NAME
+from src.landscapes.undergrowth.sleep.base import BASES, DEFAULT_BASE, SLEEP_DIR
+
+REGISTRY = SLEEP_DIR / "registry.json"
+
+
+def load(path: Path = REGISTRY) -> dict:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def attach(agent_id: str, night: str, tag: str, base: str, path: Path = REGISTRY) -> None:
+    entries = {**load(path), agent_id: {"night": night, "tag": tag, "base": base}}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fresh = path.with_suffix(".tmp")
+    fresh.write_text(json.dumps(entries, indent=2))
+    fresh.replace(path)  # a synth starting up never reads half a file
+
+
+def model_for(agent_id: str, asked: str = MODEL_NAME, path: Path = REGISTRY) -> str:
+    """The synth's own model; a model asked for by name on the command line wins."""
+    if asked != MODEL_NAME:
+        return asked
+    entry = load(path).get(agent_id)
+    if entry and entry["base"] == DEFAULT_BASE and BASES[DEFAULT_BASE].ollama == MODEL_NAME:
+        return entry["tag"]
+    return asked
