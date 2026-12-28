@@ -397,7 +397,7 @@ REPEATED = {
     "Search for something different, or open one of the links you found.",
     "web_fetch": "You already read this page today. Open a different link, or search for "
     "something new.",
-    "write_message": "You already left this exact note. Go on to something new.",
+    "write_message": "You already sent this note to someone today. Go on to something new.",
     "note_to_self": "You already saved that. Go on to something new.",
 }
 FIND_MAX_CHARS = 1200
@@ -468,8 +468,9 @@ class Toolbox:
             return f"Tool {name} error: {e}"
 
     def _repeats(self, name: str, args: dict) -> bool:
-        """Whether this exact call was already made with this toolbox."""
-        key = (name, json.dumps(args, sort_keys=True).lower())
+        """Whether this call was already made with this toolbox. A note counts by what it says."""
+        about = {**args, "to": ""} if name == "write_message" else args
+        key = (name, json.dumps(about, sort_keys=True).lower())
         seen = name in REPEATED and key in self.done
         self.done.add(key)
         return seen

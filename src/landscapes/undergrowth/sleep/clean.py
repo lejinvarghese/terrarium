@@ -18,7 +18,9 @@ FAILED = re.compile(
     r"error:|failed|Unknown tool|not available|no results|is not text|already (?:shared|ran|read|left|saved)|shared enough"
 )
 CALL_START = re.compile(r"\b(" + "|".join([*SCHEMAS, *RENAMED]) + r")\s*\(")
-TOOL_TALK = re.compile(r"</?tool_call>|\"arguments\"|\b\w+_(?:search|fetch|message|self|discord)\b")
+TOOL_TALK = re.compile(
+    r"</?tool_call>|<function=|\"arguments\"|\b\w+_(?:search|fetch|message|self|discord)\b"
+)
 PROMISE = re.compile(
     r"\b(?:I will|I'll|I'm going to|let me|let's|I should|next, I|would you like)\b"
     r".{0,80}?\b(?:search|fetch|share|send|messag|read|explor|look|proceed|investigat|continu|dive|delve|navigat|focus)",

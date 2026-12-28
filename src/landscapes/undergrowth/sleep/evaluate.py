@@ -115,7 +115,7 @@ def scenarios(agent_id: str) -> list[dict]:
     wander = prompts.compose(cfg, task=prompts.WANDER, delivery="channel")
     outing = [{"role": "system", "content": wander}, {"role": "user", "content": setting_out}]
     for _ in range(3):
-        add("walk", outing, walk_tools, {"visit"}, ["home", *places])
+        add("walk", outing, walk_tools, {"visit", "read_message"}, ["home", *places])
     return out
 
 

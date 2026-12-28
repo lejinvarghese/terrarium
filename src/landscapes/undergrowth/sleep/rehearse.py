@@ -13,20 +13,14 @@ from unittest.mock import patch
 from src.landscapes.undergrowth import tools
 from src.landscapes.undergrowth.explore import run_episode
 from src.landscapes.undergrowth.sleep.clean import FAILED, prose_calls
-from src.landscapes.undergrowth.sleep.dataset import snapshot
+from src.landscapes.undergrowth.sleep.dataset import slips, snapshot
 from src.landscapes.undergrowth.store import Store
 
-GOALS = (
-    "Search for recent research on tamper-evident seals",
-    "Investigate new developments in mesh radio networks",
-    "Explore the history of library classification",
-    "Find practical uses of error-correcting codes",
-    "Look into how glaciers record past climates",
-    "Discover how early maps handled unknown coastlines",
-)
+GOALS = 6
 ASKING = set(
     "search for recent research investigate new developments explore the history find practical "
-    "uses look into how discover early past".split()
+    "uses look into how discover early past methods applications current approaches about deep "
+    "insights papers articles innovative and interdisciplinary techniques".split()
 )
 
 
@@ -84,13 +78,18 @@ def _brief_step(step: dict) -> str:
     )
 
 
-def rehearse(agent_id: str, model: str, goals=GOALS) -> dict:
+def goals_for(store: Store, agent_id: str) -> list[str]:
+    """Goals the past web has pages about, from episodes that no synth trains on."""
+    return list(dict.fromkeys(s["objective"] for s in slips(store, agent_id)))[:GOALS]
+
+
+def rehearse(agent_id: str, model: str) -> dict:
     """Totals over one episode per goal."""
     days, log = [], []
     with snapshot() as store:
         web = PastWeb(store)
         with patch.multiple(tools, web_search=web.search, web_fetch=web.fetch):
-            for i, goal in enumerate(goals):
+            for i, goal in enumerate(goals_for(store, agent_id)):
                 random.seed(i)  # the same nudges for every model
                 ran = run_episode(agent_id, goal, model_name=model, store=store, verbose=False)
                 steps = store.episode_steps(ran["episode_id"])

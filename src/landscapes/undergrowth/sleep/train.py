@@ -25,7 +25,7 @@ os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import torch  # noqa: E402
 from accelerate import Accelerator  # noqa: E402
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training  # noqa: E402
+from peft import LoraConfig, get_peft_model  # noqa: E402
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig  # noqa: E402
 
 
@@ -46,6 +46,21 @@ def load_rows(path: Path, tok, max_tokens: int) -> tuple[list[dict], list[dict],
     return train, held, skipped
 
 
+def ready_to_train(model) -> None:
+    """Freeze the base and keep its small layers in 32 bits, which training needs to stay stable.
+
+    The vocabulary table stays in 16: it is not trained, and widening it even for a moment
+    takes more than a 6 GB card has left.
+    """
+    tables = {id(t.weight) for t in (model.get_input_embeddings(), model.get_output_embeddings())}
+    for p in model.parameters():
+        p.requires_grad = False
+        if p.dtype == torch.float16 and id(p) not in tables:
+            p.data = p.data.float()
+    model.enable_input_require_grads()
+    model.gradient_checkpointing_enable({"use_reentrant": False})
+
+
 def load_model(cfg: dict):
     quant = BitsAndBytesConfig(
         load_in_4bit=True,
@@ -57,13 +72,7 @@ def load_model(cfg: dict):
         cfg["hf"], quantization_config=quant, device_map={"": 0}, dtype=torch.float16
     )
     model.config.use_cache = False
-    model = prepare_model_for_kbit_training(
-        model, gradient_checkpointing_kwargs={"use_reentrant": False}
-    )
-    # The step above widens everything not in 4-bit. The vocabulary table is not trained, and
-    # at 32 bits it takes a fifth of a 6 GB card.
-    for table in (model.get_input_embeddings(), model.get_output_embeddings()):
-        table.half()
+    ready_to_train(model)
     lora = LoraConfig(
         r=cfg["rank"],
         lora_alpha=cfg["alpha"],

@@ -37,7 +37,7 @@ from src.landscapes.undergrowth.config import (
 )
 from src.landscapes.undergrowth.sleep.registry import model_for
 from src.landscapes.undergrowth.store import Store
-from src.landscapes.undergrowth.tools import Toolbox
+from src.landscapes.undergrowth.tools import REPEATED, Toolbox
 from src.landscapes.undergrowth.visits import HOME, Visits
 
 
@@ -174,7 +174,11 @@ class _Recorder:
 
 
 def _turn(history: list[dict], toolbox: Toolbox, model_name: str, rec: _Recorder) -> bool:
-    """One model turn plus any tools it calls. False when it has nothing more to do."""
+    """One model turn plus any tools it calls.
+
+    False when it has nothing more to do, or is only repeating itself: the next nudge
+    helps more than another turn would.
+    """
     try:
         resp = _chat(
             model=model_name, messages=history, tools=toolbox.schemas, options=MODEL_OPTIONS
@@ -199,7 +203,7 @@ def _turn(history: list[dict], toolbox: Toolbox, model_name: str, rec: _Recorder
         result = toolbox.call(name, args)
         rec.tool(name, args, result)
         history.append({"role": "tool", "content": result, "tool_name": name})
-    return True
+    return result not in REPEATED.values()
 
 
 def _final_text(history: list[dict], model_name: str) -> str:

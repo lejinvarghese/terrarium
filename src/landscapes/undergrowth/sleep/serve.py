@@ -27,17 +27,27 @@ def installed() -> set[str]:
     return {m.model for m in ollama.list().models}
 
 
+def _modelfile(base: BaseModel) -> str:
+    """The base's own Modelfile, less what a synth has no use for."""
+    source = re.split(r"^LICENSE ", ollama.show(base.ollama).modelfile, maxsplit=1, flags=re.M)[0]
+    weights = re.findall(r"^FROM .+$", source, re.M)[0]
+    if base.text_only:
+        source = re.sub(r"^FROM .+\n", "", source, flags=re.M)
+        source = f"{weights}\n{source}"
+    extra = "".join(f"PARAMETER {p}\n" for p in base.parameters)
+    return f"{source.rstrip()}\n{extra}"
+
+
 def ensure_base(base: BaseModel) -> str:
     """The base with its template corrected, made once."""
     if base.tag not in installed():
-        lines = f"FROM {base.ollama}\n"
+        modelfile = _modelfile(base)
         if base.template_fix:
-            template = ollama.show(base.ollama).template
             old, new = base.template_fix
-            if old not in template:
+            if old not in modelfile:
                 raise RuntimeError(f"{base.key}: the template no longer has the text to correct")
-            lines += f'TEMPLATE """{template.replace(old, new)}"""\n'
-        _create(base.tag, lines)
+            modelfile = modelfile.replace(old, new)
+        _create(base.tag, modelfile)
     return base.tag
 
 

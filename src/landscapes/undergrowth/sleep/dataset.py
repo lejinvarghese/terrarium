@@ -44,13 +44,13 @@ from src.landscapes.undergrowth.wander import Walk, _kickoff
 from src.landscapes.undergrowth.world import World
 
 RESULT_CHARS = 1100  # tool results kept in an example
-HISTORY_CHARS = 3600  # conversation kept after the opening, newest first
+HISTORY_CHARS = 3000  # conversation kept after the opening, newest first
 SHARED = {
-    "call:web_search": 24,
-    "call:web_fetch": 20,
-    "call:write_message": 16,
-    "call:share_to_discord": 12,
-    "say": 12,
+    "call:web_search": 16,
+    "call:web_fetch": 14,
+    "call:write_message": 12,
+    "call:share_to_discord": 10,
+    "say": 36,  # knowing when to stop and react matters as much as calling well
     "moved on": 10,
 }
 CAFE_LINES = 24

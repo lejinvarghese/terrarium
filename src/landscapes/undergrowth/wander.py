@@ -94,12 +94,14 @@ class Walk:
     # -- what the model is offered ------------------------------------------------
     @property
     def schemas(self) -> list[dict]:
-        names = ", ".join([HOME, *(c["name"] for c in self._places())])
+        open_to_visit = [HOME, *(c["name"] for c in self._places())]
+        names = ", ".join(open_to_visit)
+        place = {"type": "string", "description": "a place name, or 'home'", "enum": open_to_visit}
         return [
             _fn(
                 "visit",
                 f"Walk to a place, or come home. Places: {names}.",
-                {"place": {"type": "string", "description": "a place name, or 'home'"}},
+                {"place": place},
                 ["place"],
             ),
             _fn(

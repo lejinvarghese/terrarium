@@ -137,6 +137,9 @@ def test_an_exact_repeat_is_turned_away_without_running(tmp_path, monkeypatch):
     assert box.call("web_search", {"query": "swarms"}) == tools.REPEATED["web_search"]
     assert box.call("web_search", {"query": "bees"}) == "results"
     assert ran == ["Swarms", "bees"]
+    note = {"to": "A002", "content": "Swarms elect a leader by shouting."}
+    assert box.call("write_message", note) == "Message left for A002."
+    assert box.call("write_message", {**note, "to": "Atlas"}) == tools.REPEATED["write_message"]
 
 
 def test_every_prompt_says_where_home_is():

@@ -5,6 +5,7 @@ character, what the model is shown when the synth runs, whichever base is in use
 """
 
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from src.landscapes.undergrowth.sleep.journey import CHUNK_CHARS
 
 URL = "http://localhost:11434/api/chat"
 WORKERS = 8
+NO_THOUGHT = re.compile(r"<think>\s*</think>\s*")  # how a model that can reason is told not to
 ESCAPES = {"\\u003c": "<", "\\u003e": ">", "\\u0026": "&"}
 
 
@@ -36,14 +38,18 @@ def _unescaped(text: str) -> str:
     return text
 
 
+def _reply_at(base: BaseModel, whole: str) -> int:
+    return whole.rindex(base.reply_start) + len(base.reply_start)
+
+
 def _turn(client: httpx.Client, base: BaseModel, example: dict) -> dict:
     """The prompt, and what the synth should add to it."""
     messages, tools = example["messages"], example["tools"]
     prompt = _rendered(client, base.tag, messages, tools)
     whole = _rendered(client, base.tag, [*messages, example["target"]], tools)
-    if not whole.startswith(prompt):
-        raise ValueError(f"{base.key}: the template rewrites the prompt once a reply is added")
-    completion = _unescaped(whole[len(prompt) :])
+    completion = _unescaped(NO_THOUGHT.sub("", whole[_reply_at(base, whole) :]))
+    if not NO_THOUGHT.sub("", prompt).endswith(base.reply_start):
+        raise ValueError(f"{base.key}: a prompt does not end where the synth's turn begins")
     return {"prompt": prompt, "completion": completion.removesuffix(base.eos) + base.eos}
 
 
@@ -54,7 +60,8 @@ def _transcript(client: httpx.Client, base: BaseModel, example: dict) -> list[di
     examples already show them.
     """
     messages = example["transcript"]
-    whole = _unescaped(_rendered(client, base.tag, messages, example["tools"]))
+    whole = _rendered(client, base.tag, messages, example["tools"])
+    whole = NO_THOUGHT.sub("", _unescaped(whole))
     whole = whole[whole.rindex(base.turn_start, 0, whole.index(messages[1]["content"])) :]
     chunks = [""]
     for turn in whole.split(base.turn_start)[1:]:
