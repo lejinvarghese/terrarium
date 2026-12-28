@@ -194,6 +194,11 @@ def evaluate(model: str, cases: list[dict]) -> dict:
     }
 
 
+SLACK = 0.05  # rehearsal rates vary this much from chance alone
+
+
 def passes(new: dict, old: dict) -> bool:
-    """Good enough to wake up on: no worse with tools than before, and not looping."""
-    return new["score"] >= old["score"] and new["repetition"] <= max(0.3, old["repetition"])
+    """Good enough to wake up on: no worse with tools, and no worse over a whole day."""
+    a, b = new["rehearsal"], old["rehearsal"]
+    steady = all(a[k] <= b[k] + SLACK for k in ("repeat_rate", "prose_rate"))
+    return steady and new["score"] >= old["score"] and a["calls"] >= b["calls"] / 2

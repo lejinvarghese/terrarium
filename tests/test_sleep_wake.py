@@ -8,6 +8,8 @@ from src.landscapes.undergrowth.config import MODEL_NAME
 from src.landscapes.undergrowth.sleep import registry, serve
 from src.landscapes.undergrowth.sleep.base import DEFAULT_BASE
 from src.landscapes.undergrowth.sleep.evaluate import judge, passes
+from src.landscapes.undergrowth.sleep.rehearse import PastWeb, _tally
+from src.landscapes.undergrowth.store import Store
 
 TAG = "synth-a005:x-2026-12-27"
 
@@ -71,11 +73,36 @@ def test_a_call_typed_as_prose_fails():
     assert not judge(SCENE, 'write_message("A002", "hi")', [])["ok"]
 
 
-def test_a_worse_or_looping_model_is_not_woken():
-    old = {"score": 0.6, "repetition": 0.0}
-    assert passes({"score": 0.6, "repetition": 0.1}, old)
-    assert not passes({"score": 0.5, "repetition": 0.0}, old)
-    assert not passes({"score": 0.9, "repetition": 0.7}, old)
+def result(score=0.6, calls=20, repeat_rate=0.1, prose_rate=0.0):
+    day = {"calls": calls, "repeat_rate": repeat_rate, "prose_rate": prose_rate}
+    return {"score": score, "rehearsal": day}
+
+
+@pytest.mark.parametrize(
+    ("new", "ok"),
+    [
+        (result(), True),
+        (result(score=0.9), True),
+        (result(score=0.5), False),
+        (result(score=0.9, repeat_rate=0.4), False),
+        (result(score=0.9, prose_rate=0.3), False),
+        (result(score=0.9, calls=5), False),
+    ],
+)
+def test_a_model_must_hold_up_over_a_whole_day_to_be_woken(new, ok):
+    assert passes(new, result()) is ok
+
+
+def test_a_rehearsal_plays_back_past_pages_and_counts_repeats(tmp_path):
+    store = Store(tmp_path / "s.db", tmp_path / "logs")
+    ep = store.start_episode("A001", "Atlas", "x")
+    query = '{"query": "mesh radio"}'
+    store.log_step(ep, "A001", 0, "tool", None, "web_search", query, "Results for 'mesh radio'")
+    web = PastWeb(store)
+    store.close()
+    assert web.search("mesh radio range") == "Results for 'mesh radio range'"
+    step = {"kind": "tool", "tool_name": "web_search", "tool_args": query, "content": None}
+    assert _tally("A005", [step, step])["repeats"] == 1
 
 
 def test_a_damaged_registry_means_the_base_model(tmp_path):

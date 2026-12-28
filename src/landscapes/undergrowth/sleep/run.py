@@ -23,6 +23,7 @@ from src.landscapes.undergrowth.sleep.base import (
 )
 from src.landscapes.undergrowth.sleep.dataset import build, describe
 from src.landscapes.undergrowth.sleep.evaluate import evaluate, passes, scenarios
+from src.landscapes.undergrowth.sleep.rehearse import rehearse
 from src.landscapes.undergrowth.sleep.render import render_file
 
 
@@ -47,7 +48,11 @@ def _say(what: str, detail: object = "") -> None:
 
 def _brief(result: dict) -> str:
     kinds = ", ".join(f"{k} {v}" for k, v in result["by_kind"].items())
-    return f"{result['score']:.0%} ({kinds}) · leaked {result['leaked']:.0%}"
+    day = result["rehearsal"]
+    return (
+        f"{result['score']:.0%} ({kinds}) · whole days: {day['calls']} calls, "
+        f"{day['repeat_rate']:.0%} repeated, {day['prose_rate']:.0%} typed as prose"
+    )
 
 
 def _gather(agent_id: str, base: BaseModel, folder) -> None:
@@ -63,7 +68,7 @@ def _test(agent_id: str, tag: str, folder) -> bool:
     current = registry.load().get(agent_id, {}).get("tag")
     old = current if current and current != tag else BASES[DEFAULT_BASE].tag
     cases = scenarios(agent_id)
-    before, after = evaluate(old, cases), evaluate(tag, cases)
+    before, after = ({**evaluate(m, cases), "rehearsal": rehearse(agent_id, m)} for m in (old, tag))
     _say("before", _brief(before))
     _say("after", _brief(after))
     (folder / "eval.json").write_text(

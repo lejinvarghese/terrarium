@@ -43,10 +43,17 @@ from src.landscapes.undergrowth.world import World
 MAX_CALLS = 40  # an episode with more is a runaway loop, not a day's exploring
 RESULT_CHARS = 1100  # tool results kept in an example
 HISTORY_CHARS = 3600  # conversation kept after the opening, newest first
-SHARED = {"web_search": 12, "web_fetch": 14, "write_message": 20, "share_to_discord": 16}
+SHARED = {
+    "call:web_search": 24,
+    "call:web_fetch": 20,
+    "call:write_message": 16,
+    "call:share_to_discord": 12,
+    "say": 12,
+}
 CAFE_LINES = 24
 VISITS = 8
 SLIPS = 16
+FIRST_MOVES = 4  # "search for the goal" is easy; too much of it teaches searching it again
 NUDGES = {
     "web_search": (FOLLOWUP_PROMPTS[0], FOLLOWUP_PROMPTS[1], FOLLOWUP_PROMPTS[4]),
     "web_fetch": (FOLLOWUP_PROMPTS[0], FOLLOWUP_PROMPTS[3]),
@@ -290,16 +297,20 @@ def _explored_by(store: Store, agent_id: str, rng: random.Random) -> list[dict]:
 
 
 def shared_calls(store: Store, agent_id: str, rng: random.Random) -> list[dict]:
-    """Good tool calls by the other synths, each under its own synth's prompt."""
+    """Good mid-episode turns by the other synths, each under its own synth's prompt."""
     testing = {f"ep{s['id']}" for s in slips(store, agent_id)}
     others = [a for a in agent_registry.list_agents() if a != agent_id]
     pool = [e for a in others for e in _explored_by(store, a, rng) if e["group"] not in testing]
-    chosen = [e for name, n in SHARED.items() for e in _some(pool, f"call:{name}", n, rng)]
+    chosen = [e for source, n in SHARED.items() for e in _some(pool, source, n, rng)]
     return [{**e, "shared": True} for e in chosen]
 
 
+def _first_move(e: dict) -> bool:
+    return e["source"] == "call:web_search" and len(e["messages"]) == 2
+
+
 def _some(pool: list[dict], source: str, n: int, rng: random.Random) -> list[dict]:
-    found = [e for e in pool if e["source"] == source]
+    found = [e for e in pool if e["source"] == source and not _first_move(e)]
     return rng.sample(found, min(n, len(found)))
 
 
@@ -312,7 +323,10 @@ def build(agent_id: str, seed: int = 0, db_path: Path = DB_PATH) -> list[dict]:
         b.chats()
         b.cafe()
         b.walks()
-        examples = b.examples + shared_calls(store, agent_id, rng)
+        later = [e for e in b.examples if not _first_move(e)]
+        first = [e for e in b.examples if _first_move(e)]
+        examples = later + rng.sample(first, min(FIRST_MOVES, len(first)))
+        examples += shared_calls(store, agent_id, rng)
     groups = sorted({f"{e['synth']}{e['group']}" for e in examples})
     held = set(rng.sample(groups, max(1, len(groups) // 10)))
     for e in examples:

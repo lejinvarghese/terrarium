@@ -94,7 +94,7 @@ def arguments() -> argparse.Namespace:
     ap.add_argument("--base", type=json.loads, required=True, help="BaseModel as JSON")
     ap.add_argument("--steps", type=int, default=60, help="optimizer steps")
     ap.add_argument("--accumulate", type=int, default=4)
-    ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--lr", type=float, default=5e-5)
     ap.add_argument("--clip", type=float, default=0.5)
     ap.add_argument("--minutes", type=float, default=30, help="stop training after this long")
     ap.add_argument("--offload", action="store_true", help="keep activations in CPU memory")
