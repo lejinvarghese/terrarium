@@ -105,10 +105,21 @@ def _quiz(agent_id: str, base: BaseModel, tag: str, folder) -> dict:
     return {"plain": plain["score"], "lora": tuned["score"]}
 
 
-def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, wake: bool) -> None:
+def _new_folder(agent_id: str, base: BaseModel):
+    """A label and folder of tonight's own. A second run in a day is numbered, so it never
+    replaces a model the synth may be running on."""
     today = date.today().isoformat()
-    folder = SLEEP_DIR / agent_id / f"{today}-{base.key}"
-    folder.mkdir(parents=True, exist_ok=True)
+    for n in range(1, 100):
+        label = today if n == 1 else f"{today}-{n}"
+        folder = SLEEP_DIR / agent_id / f"{label}-{base.key}"
+        if not folder.exists():
+            folder.mkdir(parents=True)
+            return label, folder
+    raise RuntimeError(f"{agent_id} has had too many nights today")
+
+
+def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, wake: bool) -> None:
+    today, folder = _new_folder(agent_id, base)
 
     serve.ensure_base(base)
     serve.ensure_weights(base)
@@ -130,8 +141,8 @@ def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, 
 @click.command()
 @click.option("--agent", type=click.Choice(agent_registry.list_agents()), required=True)
 @click.option("--base", type=click.Choice(list(BASES)), default=DEFAULT_BASE)
-@click.option("--steps", type=int, help="Optimizer steps; one pass over the data if not given.")
-@click.option("--minutes", default=30.0, help="Stop training after this long.")
+@click.option("--steps", type=int, help="Optimizer steps; whole passes over the data if not given.")
+@click.option("--minutes", default=40.0, help="Stop training after this long.")
 @click.option("--offload/--no-offload", default=True, help="Keep activations in CPU memory.")
 @click.option("--wake/--no-wake", default=True, help="Attach the LoRA unless it does harm.")
 def main(agent, base, steps, minutes, offload, wake):

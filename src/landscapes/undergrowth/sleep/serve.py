@@ -100,7 +100,7 @@ def register(agent_id: str, base: BaseModel, night: str, adapter: Path) -> str:
 
 def prune(agent_id: str, keep: int = KEEP_NIGHTS) -> list[str]:
     """Drop all but the newest nights from Ollama; never the one a synth is using."""
-    dated = re.compile(rf"^synth-{agent_id.lower()}:.+-(\d{{4}}-\d{{2}}-\d{{2}})$")
+    dated = re.compile(rf"^synth-{agent_id.lower()}:.+-(\d{{4}}-\d{{2}}-\d{{2}}(?:-\d+)?)$")
     nights = sorted(
         ((m.group(1), t) for t in installed() if (m := dated.match(t))),
         reverse=True,

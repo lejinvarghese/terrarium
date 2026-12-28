@@ -129,6 +129,19 @@ def test_each_turn_is_an_example_and_a_nudge_follows_every_remark(lived):
     ]
 
 
+def test_more_talk_is_never_the_answer_to_a_nudge(lived):
+    with snapshot(lived) as store:
+        b = Builder(store, "A005", random.Random(0))
+        history = [{"role": "user", "content": "go"}]
+        first, second = {"say": "Rods and strips."}, {"say": "Sparta used them."}
+        b._turn("ep", history, {}, first)
+        b._turn("ep", history, first, second)
+    assert [e["target"]["content"] for e in b.examples] == ["Rods and strips."]
+    assert history[1:] == [
+        {"role": "assistant", "content": "Rods and strips.\n\nSparta used them."}
+    ]
+
+
 def test_building_leaves_the_live_database_untouched(lived):
     before = lived.read_bytes()
     examples = build("A005", db_path=lived)

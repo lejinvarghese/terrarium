@@ -184,6 +184,11 @@ class Builder:
     def _turn(self, group: str, history: list[dict], last: dict, t: dict) -> None:
         """One turn as an example, then as part of the conversation."""
         name, said = t.get("call"), _said(t)
+        if "say" in last and not name:
+            # Every nudge asks for a tool, so more talk is never shown as the answer to one.
+            more = f"{history[-1]['content']}\n\n{said[0]['content']}"
+            history[-1] = {**history[-1], "content": more}
+            return
         if "say" in last:
             history.append(self._nudge(name))
         if name and last.get("call") in REPEATED:

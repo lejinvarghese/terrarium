@@ -110,6 +110,13 @@ def test_only_clear_harm_holds_a_lora_back(new, worse):
     assert harm(new, result()) == worse
 
 
+def test_a_second_run_in_a_day_gets_its_own_name(monkeypatch, tmp_path):
+    monkeypatch.setattr(run, "SLEEP_DIR", tmp_path)
+    base = BASES[DEFAULT_BASE]
+    first, second = run._new_folder("A005", base), run._new_folder("A005", base)
+    assert second[0] == f"{first[0]}-2" and first[1] != second[1]
+
+
 def test_each_night_adds_a_line_to_the_history(monkeypatch, tmp_path):
     monkeypatch.setattr(run, "SLEEP_DIR", tmp_path)
     (tmp_path / "A005").mkdir()
