@@ -313,7 +313,7 @@ class Builder:
             history = messages[:2]
             for m, after in zip(messages[2:], messages[3:], strict=False):
                 kept = clean_turn(self.agent_id, m, after)
-                if kept:
+                if kept and not _already_done(kept, history):
                     name = kept["tool_calls"][0]["function"]["name"]
                     self.add(f"walk:{name}", f"ep{row['episode_id']}", history, kept, tools)
                 history.append(kept or m)
@@ -331,6 +331,11 @@ class Builder:
         for place in self.rng.sample(places, min(VISITS, len(places))):
             target = _call("visit", {"place": place})
             self.add("generated:visit", f"walk:{place}", history, target, tools)
+
+
+def _already_done(turn: dict, history: list[dict]) -> bool:
+    """Whether the conversation already holds this very call."""
+    return any(turn["tool_calls"] == m.get("tool_calls") for m in history)
 
 
 def slips(store: Store, agent_id: str, count: int = SLIPS) -> list[dict]:

@@ -71,8 +71,9 @@ def _previous(agent_id: str, base: BaseModel) -> str | None:
     return now["tag"] if now.get("base") == base.key else None
 
 
-def _test(agent_id: str, base: BaseModel, tag: str, folder) -> list[str]:
-    """What the new model does clearly worse than the plain base, or than the last LoRA."""
+def _test(agent_id: str, base: BaseModel, tag: str, folder) -> tuple[list[str], list[str]]:
+    """What the new model does clearly worse than the plain base or the last LoRA, and what
+    the last LoRA does clearly worse than the plain base."""
     cases = scenarios(agent_id)
     models = {"plain": base.tag, "lora": tag}
     last = _previous(agent_id, base)
@@ -88,7 +89,7 @@ def _test(agent_id: str, base: BaseModel, tag: str, folder) -> list[str]:
     new = results["lora"]
     worse = sorted({w for k in results if k != "lora" for w in harm(new, results[k])})
     _remember(agent_id, tag, {k: _numbers(r) for k, r in results.items()}, known, worse)
-    return worse
+    return worse, harm(results["last"], results["plain"]) if last else []
 
 
 def _numbers(result: dict) -> dict:
@@ -128,6 +129,15 @@ def _new_folder(agent_id: str, base: BaseModel):
     raise RuntimeError(f"{agent_id} has had too many nights today")
 
 
+def _wake(agent_id, night_label, tag, base: BaseModel, worse: list, last_worse: list) -> None:
+    """On the new LoRA; else the last one; else, if that does harm too, the plain base."""
+    if not worse:
+        registry.attach(agent_id, night_label, tag, base.key)
+    elif last_worse:
+        _say("taken off", f"the last LoRA too: {', '.join(last_worse)}")
+        registry.detach(agent_id)
+
+
 def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, wake: bool) -> None:
     today, folder = _new_folder(agent_id, base)
 
@@ -139,13 +149,12 @@ def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, 
     tag = serve.register(agent_id, base, today, folder / "adapter")
     _say("registered", tag)
 
-    worse = _test(agent_id, base, tag, folder)
+    worse, last_worse = _test(agent_id, base, tag, folder)
     if worse:
         _say("held back", ", ".join(worse))
     if wake:
         registry.set_plain(base.tag)
-    if wake and not worse:
-        registry.attach(agent_id, today, tag, base.key)
+        _wake(agent_id, today, tag, base, worse, last_worse)
     serve.prune(agent_id)
     _say("runs on", registry.model_for(agent_id))
 

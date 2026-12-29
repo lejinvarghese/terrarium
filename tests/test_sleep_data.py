@@ -20,6 +20,8 @@ from src.landscapes.undergrowth.sleep.clean import (
 from src.landscapes.undergrowth.sleep.dataset import (
     Builder,
     _act,
+    _already_done,
+    _call,
     _more_of_the_rare,
     build,
     slips,
@@ -177,6 +179,12 @@ def test_rare_acts_are_practised_more_and_nothing_is_taken_out():
     extra = Counter(_act(e) for e in _more_of_the_rare(act("web_search", 80) + act("visit", 6)))
     assert extra == {"visit": 18}  # four of each, which is as far as it goes
     assert not _more_of_the_rare(act("web_search", 8) + act("visit", 6))
+
+
+def test_a_call_made_again_on_a_walk_is_not_practised():
+    before = [_call("read_message", {}), {"role": "tool", "content": "No new messages."}]
+    assert _already_done(_call("read_message", {}, "Any news?"), before)
+    assert not _already_done(_call("visit", {"place": "home"}), before)
 
 
 def test_more_talk_is_never_the_answer_to_a_nudge(lived):

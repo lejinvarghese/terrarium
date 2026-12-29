@@ -30,7 +30,7 @@ LoRA, both with the context a live chat has, and writes the answers side by side
 
 A synth wakes on its latest LoRA, whether or not it scores better. It is held back only when the test
 shows it clearly worse than the plain base or the LoRA it runs on now (`harm` in `evaluate.py`); the synth then keeps the LoRA it
-had. The multiple choice in the quiz is
+had, or goes back to the plain base if that LoRA now tests clearly worse too. The multiple choice in the quiz is
 the measure of what it knows; it decides nothing.
 
 One night is a small nudge: everything a synth lived is gone over once, and a short history

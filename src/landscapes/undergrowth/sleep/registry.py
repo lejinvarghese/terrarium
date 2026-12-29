@@ -24,6 +24,11 @@ def attach(agent_id: str, night: str, tag: str, base: str, path: Path = REGISTRY
     _save({**load(path), agent_id: {"night": night, "tag": tag, "base": base}}, path)
 
 
+def detach(agent_id: str, path: Path = REGISTRY) -> None:
+    """Back to the plain model. The LoRA itself is kept."""
+    _save({k: v for k, v in load(path).items() if k != agent_id}, path)
+
+
 def _save(entries: dict, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fresh = path.with_suffix(".tmp")

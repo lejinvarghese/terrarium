@@ -24,8 +24,17 @@ def test_a_synth_wakes_on_its_own_model_and_the_rest_on_the_base(tmp_path):
     assert registry.model_for("A005", asked="llama3.2:3b", path=path) == "llama3.2:3b"
 
 
-@pytest.mark.parametrize(("worse", "attached"), [([], [TAG]), (["tool calls"], [])])
-def test_the_latest_night_is_used_unless_it_does_harm(monkeypatch, tmp_path, worse, attached):
+@pytest.mark.parametrize(
+    ("worse", "last_worse", "then"),
+    [
+        ([], ["tool calls"], [TAG]),
+        (["tool calls"], [], []),
+        (["tool calls"], ["going in circles"], ["plain"]),
+    ],
+)
+def test_the_latest_night_is_used_unless_it_does_harm(
+    monkeypatch, tmp_path, worse, last_worse, then
+):
     done = []
     monkeypatch.setattr(run, "SLEEP_DIR", tmp_path)
     for name in ("ensure_base", "ensure_weights", "prune"):
@@ -33,11 +42,12 @@ def test_the_latest_night_is_used_unless_it_does_harm(monkeypatch, tmp_path, wor
     monkeypatch.setattr(run, "_gather", lambda *a: None)
     monkeypatch.setattr(run, "_train", lambda *a: {})
     monkeypatch.setattr(run.serve, "register", lambda *a: TAG)
-    monkeypatch.setattr(run, "_test", lambda *a: worse)
+    monkeypatch.setattr(run, "_test", lambda *a: (worse, last_worse))
     monkeypatch.setattr(run.registry, "attach", lambda *a: done.append(a[2]))
+    monkeypatch.setattr(run.registry, "detach", lambda *a: done.append("plain"))
     monkeypatch.setattr(run.registry, "set_plain", lambda *a: None)
     run.night("A005", BASES[DEFAULT_BASE], None, 1, True, True)
-    assert done == attached
+    assert done == then
 
 
 def test_a_synth_without_a_lora_runs_on_the_corrected_base(tmp_path):
@@ -46,6 +56,8 @@ def test_a_synth_without_a_lora_runs_on_the_corrected_base(tmp_path):
     registry.attach("A005", "2026-12-27", TAG, DEFAULT_BASE, path)
     assert registry.model_for("A001", path=path) == "synth-base:x"
     assert registry.model_for("A005", path=path) == TAG
+    registry.detach("A005", path)
+    assert registry.model_for("A005", path=path) == "synth-base:x"
 
 
 def test_a_lora_for_another_base_is_not_used(tmp_path):
