@@ -60,6 +60,17 @@ def test_a_synth_without_a_lora_runs_on_the_corrected_base(tmp_path):
     assert registry.model_for("A005", path=path) == "synth-base:x"
 
 
+def test_a_lora_is_softened_and_the_trained_one_left_whole(tmp_path):
+    trained, soft = tmp_path / "adapter", tmp_path / "soft"
+    trained.mkdir(), soft.mkdir()
+    (trained / "adapter_config.json").write_text('{"lora_alpha": 32}')
+    (trained / "adapter_model.safetensors").write_text("weights")
+    serve._softened(trained, 0.5, soft)
+    assert json.loads((soft / "adapter_config.json").read_text()) == {"lora_alpha": 16}
+    assert json.loads((trained / "adapter_config.json").read_text()) == {"lora_alpha": 32}
+    assert (soft / "adapter_model.safetensors").read_text() == "weights"
+
+
 def test_a_lora_for_another_base_is_not_used(tmp_path):
     path = tmp_path / "r.json"
     registry.attach("A005", "2026-12-27", TAG, "some-older-base", path)

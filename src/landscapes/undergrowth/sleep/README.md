@@ -28,6 +28,9 @@ PYTHONPATH=. .venv/bin/python -m src.landscapes.undergrowth.sleep.run --agent A0
 After the test, `quiz.py` asks basic questions about the Undergrowth to the plain base and to the
 LoRA, both with the context a live chat has, and writes the answers side by side to `quiz.md`.
 
+A synth wakes with its LoRA at half strength (`strength` in `base.py`): it keeps what it learned about
+its world while its tool use and habits stay close to the plain base. The trained adapter is kept whole.
+
 A synth wakes on its latest LoRA, whether or not it scores better. It is held back only when the test
 shows it clearly worse than the plain base or the LoRA it runs on now (`harm` in `evaluate.py`); the synth then keeps the LoRA it
 had, or goes back to the plain base if that LoRA now tests clearly worse too. The multiple choice in the quiz is

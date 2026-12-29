@@ -1,5 +1,6 @@
 """From a trained adapter to a model Ollama can run, and back out again when it is old."""
 
+import json
 import os
 import re
 import subprocess
@@ -88,15 +89,29 @@ def tag_for(agent_id: str, base: BaseModel, night: str) -> str:
     return f"synth-{agent_id.lower()}:{base.key}-{night}"
 
 
+def _softened(adapter: Path, strength: float, into: Path) -> Path:
+    """The adapter with its effect scaled down. The trained one is left whole, to train on from."""
+    for f in adapter.iterdir():
+        if f.is_file():
+            (into / f.name).symlink_to(f.resolve())
+    config = json.loads((adapter / "adapter_config.json").read_text())
+    config["lora_alpha"] *= strength
+    (into / "adapter_config.json").unlink()
+    (into / "adapter_config.json").write_text(json.dumps(config))
+    return into
+
+
 def register(agent_id: str, base: BaseModel, night: str, adapter: Path) -> str:
-    """Convert an adapter and register it on top of the base."""
+    """Convert an adapter, at the strength synths wake with, and register it on top of the base."""
     gguf = adapter.parent / "adapter.gguf"
-    cmd = [str(TRAIN_PYTHON), str(CONVERTER), str(adapter), "--outfile", str(gguf)]
-    if base.slim:
-        cmd += ["--base", base.weights]
-    done = subprocess.run(
-        cmd, capture_output=True, text=True, env={**os.environ, "HF_HUB_OFFLINE": "1"}
-    )
+    with TemporaryDirectory() as tmp:
+        soft = _softened(adapter, base.strength, Path(tmp))
+        cmd = [str(TRAIN_PYTHON), str(CONVERTER), str(soft), "--outfile", str(gguf)]
+        if base.slim:
+            cmd += ["--base", base.weights]
+        done = subprocess.run(
+            cmd, capture_output=True, text=True, env={**os.environ, "HF_HUB_OFFLINE": "1"}
+        )
     if done.returncode:
         raise RuntimeError(f"adapter conversion: {done.stderr.strip()[-400:]}")
     tag = tag_for(agent_id, base, night)

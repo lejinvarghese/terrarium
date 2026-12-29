@@ -35,7 +35,7 @@ SUBJECTS = [
     ("canal lock engineering", "Mitre gates seal harder as the water rises against them."),
     ("bell-ringing notation", "Change ringers write permutations as columns of numbers."),
 ]
-HARD = {"replayed slip": 2, "walk": 2}  # asked more than once, since replies vary
+HARD = {"replayed slip": 4, "walk": 12}  # asked more than once, since replies vary
 PLAIN_ID = re.compile(r"A00[1-7]|all")
 
 
@@ -114,8 +114,7 @@ def scenarios(agent_id: str) -> list[dict]:
         add("replayed slip", messages, tools, {"write_message", "share_to_discord"})
     wander = prompts.compose(cfg, task=prompts.WANDER, delivery="channel")
     outing = [{"role": "system", "content": wander}, {"role": "user", "content": setting_out}]
-    for _ in range(3):
-        add("walk", outing, walk_tools, {"visit", "read_message"}, ["home", *places])
+    add("walk", outing, walk_tools, {"visit", "read_message"}, ["home", *places])
     return out
 
 

@@ -36,6 +36,7 @@ class BaseModel:
     rank: int = 16
     alpha: int = 32
     dropout: float = 0.05
+    strength: float = 0.5  # how much of what was trained a synth wakes with
     targets: tuple[str, ...] = (*ATTENTION, *MLP)
 
     @property

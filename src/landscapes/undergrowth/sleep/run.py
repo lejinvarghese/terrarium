@@ -140,12 +140,16 @@ def _wake(agent_id, night_label, tag, base: BaseModel, worse: list, last_worse: 
 
 def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, wake: bool) -> None:
     today, folder = _new_folder(agent_id, base)
-
     serve.ensure_base(base)
     serve.ensure_weights(base)
     _gather(agent_id, base, folder)
     report = _train(base, folder, steps, minutes, offload)
     _say("training", {k: v for k, v in report.items() if k != "log"})
+    morning(agent_id, base, today, folder, wake)
+
+
+def morning(agent_id: str, base: BaseModel, today: str, folder, wake: bool) -> None:
+    """Register what a night trained, test it, and choose what the synth wakes as."""
     tag = serve.register(agent_id, base, today, folder / "adapter")
     _say("registered", tag)
 
@@ -165,10 +169,15 @@ def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, 
 @click.option("--steps", type=int, help="Optimizer steps; a full night if not given.")
 @click.option("--minutes", default=40.0, help="Stop training after this long.")
 @click.option("--offload/--no-offload", default=True, help="Keep activations in CPU memory.")
+@click.option("--again", help="Only register and test this earlier night, such as 2026-12-29.")
 @click.option("--wake/--no-wake", default=True, help="Attach the LoRA unless it does harm.")
-def main(agent, base, steps, minutes, offload, wake):
+def main(agent, base, steps, minutes, offload, again, wake):
     """Synths keep running on the default base: a LoRA for another one is only tried out."""
-    night(agent, BASES[base], steps, minutes, offload, wake and base == DEFAULT_BASE)
+    wake = wake and base == DEFAULT_BASE
+    if again:
+        morning(agent, BASES[base], again, SLEEP_DIR / agent / f"{again}-{base}", wake)
+    else:
+        night(agent, BASES[base], steps, minutes, offload, wake)
 
 
 if __name__ == "__main__":
