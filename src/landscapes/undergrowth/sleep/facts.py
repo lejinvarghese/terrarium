@@ -12,7 +12,7 @@ from src.landscapes.undergrowth.agents import agent_registry
 from src.landscapes.undergrowth.config import CAFE_HOST, CAFE_NAME, LANDSCAPE_DISPLAY_NAME
 from src.landscapes.undergrowth.store import Store
 
-PASSAGES = 16  # times each fact is told in a night
+PASSAGES = 32  # times each fact is told in a night, at least
 PLACE = (
     "{name} is {what}.",
     "Here in {world}, {name} is {what}.",
@@ -103,10 +103,10 @@ class Facts:
             f"{said} {' and '.join(founders)} thought of it." if len(founders) in (1, 2) else said
         )
 
-    def passages(self) -> list[str]:
+    def passages(self, times: int) -> list[str]:
         """Everything known, told over and over: a new order and new words each time."""
         out = []
-        for _ in range(PASSAGES):
+        for _ in range(times):
             told = [say() for say, _ in self.known]
             self.rng.shuffle(told)
             out.append(" ".join(told))

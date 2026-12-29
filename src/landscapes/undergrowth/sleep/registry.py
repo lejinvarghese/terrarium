@@ -21,18 +21,29 @@ def load(path: Path = REGISTRY) -> dict:
 
 
 def attach(agent_id: str, night: str, tag: str, base: str, path: Path = REGISTRY) -> None:
-    entries = {**load(path), agent_id: {"night": night, "tag": tag, "base": base}}
+    _save({**load(path), agent_id: {"night": night, "tag": tag, "base": base}}, path)
+
+
+def _save(entries: dict, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fresh = path.with_suffix(".tmp")
     fresh.write_text(json.dumps(entries, indent=2))
     fresh.replace(path)  # a synth starting up never reads half a file
 
 
+def set_plain(tag: str, path: Path = REGISTRY) -> None:
+    """What synths without a LoRA run on: the base with its chat template corrected."""
+    _save({**load(path), "plain": {"tag": tag}}, path)
+
+
 def model_for(agent_id: str, asked: str = MODEL_NAME, path: Path = REGISTRY) -> str:
     """The synth's own model; a model asked for by name on the command line wins."""
     if asked != MODEL_NAME:
         return asked
-    entry = load(path).get(agent_id)
-    if entry and entry["base"] == DEFAULT_BASE and BASES[DEFAULT_BASE].ollama == MODEL_NAME:
+    if BASES[DEFAULT_BASE].ollama != MODEL_NAME:
+        return asked
+    known = load(path)
+    entry = known.get(agent_id)
+    if entry and entry["base"] == DEFAULT_BASE:
         return entry["tag"]
-    return asked
+    return known.get("plain", {}).get("tag", asked)

@@ -29,10 +29,10 @@ class BaseModel:
     bos: str = ""  # what the runner puts before everything, unasked
     speaks: str = ""  # Ollama's name for its chat format, for a file that does not say
     slim: tuple[str, str] | None = None  # (weight prefix, architecture) of its language half
-    template_fix: tuple[str, str] | None = None  # (old, new) in Ollama's template
+    template_fixes: tuple[tuple[str, str], ...] = ()  # (old, new) in Ollama's template
     text_only: bool = False  # leave out the part that reads pictures, to save its memory
     parameters: tuple[str, ...] = ()  # Ollama defaults to set, beyond those each call passes
-    max_tokens: int = 3072
+    max_tokens: int = 4096
     rank: int = 16
     alpha: int = 32
     dropout: float = 0.05
@@ -61,8 +61,17 @@ BASES = {
         reply_start="<|im_start|>assistant\n",
         eos="<|im_end|>",
         doc_end="<|endoftext|>",
-        # The stock template prints each tool as an internal struct instead of JSON.
-        template_fix=('"function": {{ .Function }}}', '"function": {{ json .Function }}}'),
+        template_fixes=(
+            # The stock template prints each tool as an internal struct instead of JSON.
+            ('"function": {{ .Function }}}', '"function": {{ json .Function }}}'),
+            # It also leaves a call out of the conversation when the same turn has any text,
+            # so a synth cannot see what it already did. Laid out as Qwen's own template does.
+            (
+                "{{ if .Content }}{{ .Content }}\n{{- else if .ToolCalls }}<tool_call>\n",
+                "{{ $calls := .ToolCalls }}{{ if .Content }}{{ .Content }}{{ if $calls }}\n"
+                "{{ end }}{{ end }}\n{{- if .ToolCalls }}<tool_call>\n",
+            ),
+        ),
     ),
     "qwen3.5-4b": BaseModel(
         key="qwen3.5-4b",

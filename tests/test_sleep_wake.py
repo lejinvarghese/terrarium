@@ -8,7 +8,7 @@ from src.landscapes.undergrowth.config import MODEL_NAME
 from src.landscapes.undergrowth.sleep import registry, run, serve
 from src.landscapes.undergrowth.sleep.base import BASES, DEFAULT_BASE
 from src.landscapes.undergrowth.sleep.evaluate import harm, judge
-from src.landscapes.undergrowth.sleep.quiz import _telling, right, side_by_side
+from src.landscapes.undergrowth.sleep.quiz import _choice, _telling, right, side_by_side
 from src.landscapes.undergrowth.sleep.rehearse import PastWeb, _tally
 from src.landscapes.undergrowth.store import Store
 
@@ -35,8 +35,17 @@ def test_the_latest_night_is_used_unless_it_does_harm(monkeypatch, tmp_path, wor
     monkeypatch.setattr(run.serve, "register", lambda *a: TAG)
     monkeypatch.setattr(run, "_test", lambda *a: worse)
     monkeypatch.setattr(run.registry, "attach", lambda *a: done.append(a[2]))
+    monkeypatch.setattr(run.registry, "set_plain", lambda *a: None)
     run.night("A005", BASES[DEFAULT_BASE], None, 1, True, True)
     assert done == attached
+
+
+def test_a_synth_without_a_lora_runs_on_the_corrected_base(tmp_path):
+    path = tmp_path / "r.json"
+    registry.set_plain("synth-base:x", path)
+    registry.attach("A005", "2026-12-27", TAG, DEFAULT_BASE, path)
+    assert registry.model_for("A001", path=path) == "synth-base:x"
+    assert registry.model_for("A005", path=path) == TAG
 
 
 def test_a_lora_for_another_base_is_not_used(tmp_path):
@@ -85,6 +94,17 @@ def test_calls_are_judged_as_the_model_wrote_them(call, ok):
     assert judge(SCENE, "", [call])["ok"] is ok
 
 
+def test_the_template_shows_a_call_made_along_with_words():
+    old, new = BASES["qwen2.5-3b"].template_fixes[1]
+    assert "else if .ToolCalls" in old and "else" not in new
+
+
+def test_a_choice_has_one_right_answer_and_does_not_name_it():
+    known = [(n, f"{n} is about {n.lower()}s") for n in ("Moss", "Tide", "Bell", "Lens", "Seed")]
+    q = _choice("What is Moss?", "Moss", known, 0)
+    assert f"{q['right']}. It is about mosss" in q["ask"]
+
+
 def test_a_call_typed_as_prose_fails():
     assert not judge(SCENE, 'write_message("A002", "hi")', [])["ok"]
 
@@ -98,7 +118,7 @@ def result(score=0.7, calls=20, repeat_rate=0.1, prose_rate=0.0, on_goal=5):
     ("new", "worse"),
     [
         (result(), []),
-        (result(score=0.62, repeat_rate=0.2, on_goal=3), []),
+        (result(score=0.64, repeat_rate=0.16, on_goal=3), []),
         (result(score=0.55), ["tool calls"]),
         (result(repeat_rate=0.4), ["going in circles"]),
         (result(prose_rate=0.3), ["calls typed as prose"]),

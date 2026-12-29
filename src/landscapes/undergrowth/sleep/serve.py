@@ -60,16 +60,22 @@ def _modelfile(base: BaseModel) -> str:
 
 
 def ensure_base(base: BaseModel) -> str:
-    """The base with its template corrected, made once."""
-    if base.tag not in installed():
+    """The base with its template corrected, made again whenever the corrections change."""
+    if not _corrected(base):
         modelfile = _modelfile(base)
-        if base.template_fix:
-            old, new = base.template_fix
+        for old, new in base.template_fixes:
             if old not in modelfile:
                 raise RuntimeError(f"{base.key}: the template no longer has the text to correct")
             modelfile = modelfile.replace(old, new)
         _create(base.tag, modelfile)
     return base.tag
+
+
+def _corrected(base: BaseModel) -> bool:
+    if base.tag not in installed():
+        return False
+    template = ollama.show(base.tag).template or ""
+    return all(new in template for _, new in base.template_fixes)
 
 
 def unload() -> None:

@@ -6,6 +6,7 @@ the turn the synth should produce. Works on a snapshot; the live database is onl
 """
 
 import json
+import math
 import random
 import sqlite3
 from collections import Counter
@@ -33,9 +34,10 @@ from src.landscapes.undergrowth.sleep.clean import (
     clean_journal,
     clean_say,
     clean_steps,
+    clean_turn,
     prose_calls,
 )
-from src.landscapes.undergrowth.sleep.facts import Facts
+from src.landscapes.undergrowth.sleep.facts import PASSAGES, Facts
 from src.landscapes.undergrowth.sleep.journey import MAX_CALLS, Journey
 from src.landscapes.undergrowth.store import Store
 from src.landscapes.undergrowth.tools import REPEATED, Toolbox
@@ -44,7 +46,7 @@ from src.landscapes.undergrowth.wander import Walk, _kickoff
 from src.landscapes.undergrowth.world import World
 
 RESULT_CHARS = 1100  # tool results kept in an example
-HISTORY_CHARS = 3000  # conversation kept after the opening, newest first
+HISTORY_CHARS = 6000  # conversation kept after the opening, newest first
 SHARED = {
     "call:web_search": 16,
     "call:web_fetch": 14,
@@ -55,7 +57,8 @@ SHARED = {
 }
 VISITS = 8
 SLIPS = 16
-MOVED_ON = 12  # turns that go somewhere new after an accidental repeat
+RARE = 0.25  # every kind of act is practised at least this often, next to the commonest
+MOST_COPIES = 4
 NUDGES = {
     "web_search": (FOLLOWUP_PROMPTS[0], FOLLOWUP_PROMPTS[1], FOLLOWUP_PROMPTS[4]),
     "web_fetch": (FOLLOWUP_PROMPTS[0], FOLLOWUP_PROMPTS[3]),
@@ -85,9 +88,9 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + " …[truncated]"
 
 
-def _call(name: str, args: dict) -> dict:
+def _call(name: str, args: dict, lead: str = "") -> dict:
     call = {"function": {"name": name, "arguments": args}}
-    return {"role": "assistant", "content": "", "tool_calls": [call]}
+    return {"role": "assistant", "content": lead, "tool_calls": [call]}
 
 
 def _said(turn: dict) -> list[dict]:
@@ -95,7 +98,10 @@ def _said(turn: dict) -> list[dict]:
     if "say" in turn:
         return [{"role": "assistant", "content": turn["say"]}]
     result = {"role": "tool", "content": _clip(turn["result"], RESULT_CHARS)}
-    return [_call(turn["call"], turn["args"]), {**result, "tool_name": turn["call"]}]
+    return [
+        _call(turn["call"], turn["args"], turn.get("lead", "")),
+        {**result, "tool_name": turn["call"]},
+    ]
 
 
 def _recent(history: list[dict]) -> list[dict]:
@@ -191,7 +197,8 @@ class Builder:
             # What the synth really did next, as the way out of repeating its last call.
             again = _said({**last, "result": REPEATED[last["call"]]})
             self.add("moved on", group, [*history, *again], said[0], self.tools)
-        self.add(f"call:{name}" if name else "say", group, history, said[0], self.tools)
+        if not t.get("cut"):
+            self.add(f"call:{name}" if name else "say", group, history, said[0], self.tools)
         history += said
 
     def _day_ends(self, group: str, history: list[dict], page: str | None) -> None:
@@ -235,8 +242,10 @@ class Builder:
                 self.add("chat", f"chat{row['started_at']}", history, target, tools)
 
     # -- what every synth should know ----------------------------------------------
-    def facts(self) -> list[dict]:
-        """Told as passages, and once each as an answer to someone who asks."""
+    def facts(self, beside: int) -> list[dict]:
+        """Told as passages, more of them the more there is beside them to learn, and once each
+        as an answer to someone who asks."""
+        asked_from = len(self.examples)
         known = Facts(self.store, self.agent_id, self.rng)
         tools = [s for s in self.tools if s["function"]["name"] in CONVERSE_TOOLS]
         system = {"role": "system", "content": _build_chat_prompt(self.cfg, "discord")}
@@ -244,7 +253,7 @@ class Builder:
             history = [system, {"role": "user", "content": asked}]
             target = {"role": "assistant", "content": answer}
             self.add("fact", f"fact{i}", history, target, tools)
-        return [
+        return self.examples[asked_from:] + [
             {
                 "synth": self.agent_id,
                 "source": "memory:facts",
@@ -252,7 +261,7 @@ class Builder:
                 "text": text,
                 "ends": True,
             }
-            for i, text in enumerate(known.passages())
+            for i, text in enumerate(known.passages(max(PASSAGES, beside // 25)))
         ]
 
     # -- evenings at the bar, as lines in a scene ----------------------------------
@@ -292,7 +301,23 @@ class Builder:
         target = {"role": "assistant", "content": post["content"]}
         self.add("cafe", f"cafe{post['session_id']}", history, target, [])
 
-    # -- walks, generated until enough have been recorded --------------------------
+    # -- walks: every good turn of the real ones, and a few generated first steps ---
+    def walked(self) -> None:
+        rows = self.store.conn.execute(
+            "SELECT t.* FROM transcripts t JOIN episodes e ON e.id = t.episode_id "
+            "WHERE t.agent_id=? AND e.objective LIKE '[wander]%' ORDER BY e.id",
+            (self.agent_id,),
+        )
+        for row in rows.fetchall():
+            messages, tools = json.loads(row["messages"]), json.loads(row["tools"])
+            history = messages[:2]
+            for m, after in zip(messages[2:], messages[3:], strict=False):
+                kept = clean_turn(self.agent_id, m, after)
+                if kept:
+                    name = kept["tool_calls"][0]["function"]["name"]
+                    self.add(f"walk:{name}", f"ep{row['episode_id']}", history, kept, tools)
+                history.append(kept or m)
+
     def walks(self) -> None:
         visits, world = Visits(self.store.conn), World(self.store)
         walk = Walk(self.store, world, visits, self.agent_id, "")
@@ -331,7 +356,17 @@ def slips(store: Store, agent_id: str, count: int = SLIPS) -> list[dict]:
 def _until_slip(agent_id: str, steps: list[dict]) -> list[dict]:
     """The conversation before the first prose call; empty when there is none worth replaying."""
     at = next((i for i, s in enumerate(steps) if prose_calls(agent_id, s["content"] or "")), 0)
-    return [m for s in steps[:at] for m in _as_lived(s)] if at >= 2 else []
+    return _joined([m for s in steps[:at] for m in _as_lived(s)]) if at >= 2 else []
+
+
+def _joined(messages: list[dict]) -> list[dict]:
+    """Words and the call logged right after them, as the one turn they were."""
+    out: list[dict] = []
+    for m in messages:
+        if m.get("tool_calls") and out and out[-1]["role"] == "assistant":
+            m = {**m, "content": out.pop()["content"]}
+        out.append(m)
+    return out
 
 
 def _as_lived(step: dict) -> list[dict]:
@@ -374,18 +409,41 @@ def build(agent_id: str, seed: int = 0, db_path: Path = DB_PATH) -> list[dict]:
         b.chats()
         b.cafe()
         b.walks()
-        told = b.facts()
+        b.walked()
         # All that a synth lived is kept; only made-up and borrowed examples are limited.
         examples = [e for e in b.examples if e["source"] != "moved on"]
-        examples += _some(b.examples, "moved on", MOVED_ON, rng) + told
+        searches = Counter(_act(e) for e in examples)["web_search"]
+        examples += _some(b.examples, "moved on", max(12, round(RARE * searches)), rng)
         examples += shared_calls(store, agent_id, rng)
         examples += Journey(store, agent_id).everything() + b.days
+        examples += b.facts(len(examples))
     groups = sorted({f"{e['synth']}{e['group']}" for e in examples})
     held = set(rng.sample(groups, max(1, len(groups) // 10)))
     for e in examples:
         e["split"] = "held" if f"{e['synth']}{e['group']}" in held else "train"
+    examples += _more_of_the_rare(examples)
     rng.shuffle(examples)
     return examples
+
+
+def _act(e: dict) -> str | None:
+    """What an example practises: a tool, or finding a way out of a repeat."""
+    calls = e.get("target", {}).get("tool_calls")
+    if not calls:
+        return None
+    return "moved on" if e["source"] == "moved on" else calls[0]["function"]["name"]
+
+
+def _more_of_the_rare(examples: list[dict]) -> list[dict]:
+    """Extra copies of the acts a synth seldom does, so the common ones do not become its answer
+    to everything. The same rule for a short history and a long one; nothing is taken out."""
+    acts: dict[str, list[dict]] = {}
+    for e in examples:
+        if e["split"] == "train" and _act(e):
+            acts.setdefault(_act(e), []).append(e)
+    enough = RARE * max((len(found) for found in acts.values()), default=0)
+    copies = {a: min(MOST_COPIES, math.ceil(enough / len(found))) for a, found in acts.items()}
+    return [e for a, found in acts.items() for e in found * (copies[a] - 1)]
 
 
 def describe(examples: list[dict]) -> dict:

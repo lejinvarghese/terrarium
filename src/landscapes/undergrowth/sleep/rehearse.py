@@ -17,6 +17,7 @@ from src.landscapes.undergrowth.sleep.dataset import slips, snapshot
 from src.landscapes.undergrowth.store import Store
 
 GOALS = 6
+TIMES = 2  # each goal is lived this often, since no two days go alike
 ASKING = set(
     "search for recent research investigate new developments explore the history find practical "
     "uses look into how discover early past methods applications current approaches about deep "
@@ -84,12 +85,12 @@ def goals_for(store: Store, agent_id: str) -> list[str]:
 
 
 def rehearse(agent_id: str, model: str) -> dict:
-    """Totals over one episode per goal."""
+    """Totals over every goal, each lived a few times."""
     days, log = [], []
     with snapshot() as store:
         web = PastWeb(store)
         with patch.multiple(tools, web_search=web.search, web_fetch=web.fetch):
-            for i, goal in enumerate(goals_for(store, agent_id)):
+            for i, goal in enumerate(goals_for(store, agent_id) * TIMES):
                 random.seed(i)  # the same nudges for every model
                 ran = run_episode(agent_id, goal, model_name=model, store=store, verbose=False)
                 steps = store.episode_steps(ran["episode_id"])

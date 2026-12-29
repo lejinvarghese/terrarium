@@ -42,6 +42,7 @@ MAX_SAY = 1200
 MIN_SAY = 40  # of a message or a post
 MIN_REMARK = 80
 JOURNAL_SENTENCES = 5
+SAME_NOTE = 0.45  # of their words in common: one find, told again
 
 
 def _sentences(text: str) -> list[str]:
@@ -118,6 +119,16 @@ def prose_calls(agent_id: str, text: str) -> list[tuple[str, dict]]:
     return found
 
 
+def clean_lead(text: str) -> str:
+    """What a synth said in the same breath as a call. Its promise to act is kept: it acted."""
+    if CJK.search(text) or len(text) > 6000 or FAILURE_TALK.search(text):
+        return ""
+    text = re.sub(r"```.*?(?:```|\Z)", "", text, flags=re.S)
+    lines = (" ".join(_plain_sentences(p, (TOOL_TALK, ADDRESSING))) for p in text.split("\n"))
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return text if len(text) <= MAX_SAY else ""
+
+
 def clean_say(text: str) -> str | None:
     """A synth's remark without tool talk or promises to act; None if little is left."""
     if CJK.search(text) or len(text) > 6000 or FAILURE_TALK.search(text):
@@ -156,44 +167,89 @@ class _Day:
         self.turns: list[dict] = []
         self.done: set = set()
         self.seen = ""  # everything the tools have shown so far
+        self.notes: list[set[str]] = []
+        self.lead = ""  # words waiting for the call made in the same turn
 
-    def _once(self, key, turn: dict) -> None:
-        if key not in self.done:
-            self.done.add(key)
-            self.turns.append(turn)
+    def _once(self, key, turn: dict) -> bool:
+        if key in self.done:
+            return False
+        self.done.add(key)
+        self.turns.append(turn)
+        return True
 
-    def called(self, call: tuple[str, dict], result: str, fixed: bool) -> None:
+    def called(self, call: tuple[str, dict], result: str, fixed: bool, lead: str = "") -> bool:
         name, args = call
-        key = (name, json.dumps(args, sort_keys=True))
-        self._once(key, {"call": name, "args": args, "result": result, "fixed": fixed})
+        if name == "write_message" and self._said_before(args["content"]):
+            return False
+        about = {k: v for k, v in args.items() if k != "to"}  # a note counts by what it says
+        key = (name, json.dumps(about, sort_keys=True).lower())
+        turn = {"call": name, "args": args, "result": result, "fixed": fixed, "lead": lead}
+        return self._once(key, turn)
+
+    def _said_before(self, note: str) -> bool:
+        """Whether an earlier note today said much the same, to anyone."""
+        words = set(re.findall(r"\w+", note.lower()))
+        if any(len(words & w) > SAME_NOTE * len(words | w) for w in self.notes):
+            return True
+        self.notes.append(words)
+        return False
 
     def tool(self, step: dict) -> None:
         name, result = step["tool_name"], step["tool_result"] or ""
         raw = json.loads(step["tool_args"] or "{}")
         call = clean_args(self.agent_id, name, raw)
         known = name != "web_fetch" or _seen_url(raw.get("url") or "", self.seen)
-        if call and known and not FAILED.search(result[:200]):
-            self.called(call, _receipt(call) or result, call != (name, raw))
+        lead, self.lead = self.lead, ""
+        good = call and known and not FAILED.search(result[:200])
+        kept = good and self.called(call, _receipt(call) or result, call != (name, raw), lead)
+        said = None if kept else clean_say(lead)
+        if said:  # its call is gone, so this is not an example of where to stop
+            self._once(said, {"say": said, "cut": True})
         self.seen += result
 
-    def thought(self, step: dict) -> None:
+    def thought(self, step: dict, acting: bool = False) -> None:
+        """Words on their own, or those that came with the call logged right after them."""
         text = step["content"] or ""
         for call in prose_calls(self.agent_id, text):
             receipt = _receipt(call)
             if receipt:  # a search typed as prose has no result to go on from
                 self.called(call, receipt, True)
+        if acting:
+            self.lead = clean_lead(text)
+            return
         said = clean_say(text)
         if said:
             self._once(said, {"say": said})
 
 
 def clean_steps(agent_id: str, steps: list[dict]) -> list[dict]:
-    """An episode's steps as turns worth learning: {"say"} or {"call", "args", "result"}."""
+    """An episode's steps as turns worth learning: {"say"} or {"call", "args", "result", "lead"}.
+
+    A turn with both words and a call is logged as two steps, the words first.
+    """
     day = _Day(agent_id)
-    for step in steps:
-        if step["kind"] in ("tool", "thought"):
-            getattr(day, step["kind"])(step)
+    for step, after in zip(steps, [*steps[1:], {"kind": None}], strict=True):
+        if step["kind"] == "thought":
+            day.thought(step, acting=after["kind"] == "tool")
+        elif step["kind"] == "tool":
+            day.tool(step)
     return day.turns
+
+
+def clean_turn(agent_id: str, message: dict, after: dict) -> dict | None:
+    """A turn from a saved conversation, if it is a single call that worked."""
+    calls = message.get("tool_calls") or []
+    if len(calls) != 1 or after["role"] != "tool" or FAILED.search(after["content"][:200]):
+        return None
+    name, args = calls[0]["function"]["name"], dict(calls[0]["function"]["arguments"])
+    if name in SCHEMAS:
+        call = clean_args(agent_id, name, args)
+        if not call:
+            return None
+        name, args = call
+    call = {"function": {"name": name, "arguments": args}}
+    lead = clean_lead(message.get("content") or "")
+    return {"role": "assistant", "content": lead, "tool_calls": [call]}
 
 
 def _receipt(call: tuple[str, dict]) -> str | None:

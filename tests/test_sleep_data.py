@@ -2,6 +2,7 @@
 
 import json
 import random
+from collections import Counter
 
 import httpx
 import pytest
@@ -16,7 +17,14 @@ from src.landscapes.undergrowth.sleep.clean import (
     clean_steps,
     prose_calls,
 )
-from src.landscapes.undergrowth.sleep.dataset import Builder, build, slips, snapshot
+from src.landscapes.undergrowth.sleep.dataset import (
+    Builder,
+    _act,
+    _more_of_the_rare,
+    build,
+    slips,
+    snapshot,
+)
 from src.landscapes.undergrowth.sleep.facts import (
     ASK_PLACE,
     ASK_SYNTH,
@@ -119,14 +127,56 @@ def lived(tmp_path):
     return path
 
 
-def test_each_turn_is_an_example_and_a_nudge_follows_every_remark(lived):
+def test_each_turn_is_an_example_and_words_stay_with_their_call(lived):
     with snapshot(lived) as store:
         b = Builder(store, "A005", random.Random(0))
         b.explorations()
-    assert [e["source"] for e in b.examples] == ["call:web_search", "say", "call:web_fetch"]
+    assert [e["source"] for e in b.examples] == ["call:web_search", "moved on", "call:web_fetch"]
     assert [m["role"] for m in b.examples[-1]["messages"]] == [
-        *("system", "user", "assistant", "tool", "assistant", "user"),
+        *("system", "user", "assistant", "tool"),
     ]
+    target = b.examples[-1]["target"]
+    assert target["content"].startswith("The Scytale is a rod") and target["tool_calls"]
+
+
+def test_words_whose_call_failed_are_not_an_example_of_stopping():
+    said = "The Scytale is a rod with a leather strip. " * 3
+    step = {"kind": "tool", "tool_name": "web_search", "tool_args": '{"query": "x"}'}
+    failed = {**step, "tool_result": "web_search failed: timed out"}
+    turns = clean_steps("A005", [{"kind": "thought", "content": said}, failed])
+    assert turns == [{"say": said.strip(), "cut": True}]
+
+
+def test_the_same_find_told_to_a_second_synth_is_not_learned():
+    def sent(to, content):
+        args = json.dumps({"to": to, "content": content})
+        result = f"Message left for {to}."
+        return {
+            "kind": "tool",
+            "tool_name": "write_message",
+            "tool_args": args,
+            "tool_result": result,
+        }
+
+    again = NOTE.rstrip(".") + ", as it happens."
+    assert len(clean_steps("A005", [sent("A001", NOTE), sent("A002", again)])) == 1
+
+
+def test_a_promise_is_kept_when_the_call_was_made():
+    step = {"kind": "tool", "tool_name": "web_search", "tool_args": '{"query": "moss"}'}
+    done = {**step, "tool_result": "1. Moss https://a.example"}
+    turns = clean_steps("A005", [{"kind": "thought", "content": "Let me search for moss."}, done])
+    assert turns[0]["lead"] == "Let me search for moss."
+
+
+def test_rare_acts_are_practised_more_and_nothing_is_taken_out():
+    def act(name, n):
+        call = {"tool_calls": [{"function": {"name": name, "arguments": {}}}]}
+        return [{"source": f"call:{name}", "split": "train", "target": call} for _ in range(n)]
+
+    extra = Counter(_act(e) for e in _more_of_the_rare(act("web_search", 80) + act("visit", 6)))
+    assert extra == {"visit": 18}  # four of each, which is as far as it goes
+    assert not _more_of_the_rare(act("web_search", 8) + act("visit", 6))
 
 
 def test_more_talk_is_never_the_answer_to_a_nudge(lived):
@@ -187,7 +237,13 @@ def test_a_whole_exploration_is_learned_with_its_calls_corrected(tmp_path):
     store.log_step(ep, "A005", 0, "tool", None, "web_search", '{"query": "swarms"}', found)
     note = json.dumps({"to": "Aria (A002)", "content": NOTE})
     store.log_step(ep, "A005", 1, "tool", None, "write_message", note, "Message left")
-    store.log_step(ep, "A005", 2, "thought", f'write_message("Aris (A003)", "{NOTE}")')
+    store.log_step(
+        ep,
+        "A005",
+        2,
+        "thought",
+        'write_message("Aris (A003)", "Lichens can live for centuries on bare rock, growing a millimetre a year.")',
+    )
     store.end_episode(ep, 3, 2, "short")
     store.close()
     with snapshot(tmp_path / "s.db") as copy:
@@ -242,7 +298,7 @@ def test_facts_are_told_many_ways_and_never_in_the_words_of_the_quiz(tmp_path):
     store = Store(tmp_path / "s.db", tmp_path / "logs")
     World(store)
     facts = Facts(store, "A005", random.Random(0))
-    passages = facts.passages()
+    passages = facts.passages(PASSAGES)
     assert len(set(passages)) == PASSAGES
     assert all("Quarks" in p and "historian" in p for p in passages)
     names = ["Atlas", "Quarks", "Intercom"]

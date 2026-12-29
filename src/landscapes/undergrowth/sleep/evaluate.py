@@ -200,17 +200,17 @@ def evaluate(model: str, cases: list[dict]) -> dict:
     }
 
 
-# How far a LoRA may fall behind the plain base. Wide, since one night's tests are small and noisy.
-SCORE_DROP = 0.10
-RATE_RISE = 0.15
+# How far a LoRA may fall behind before it is held back: about what chance alone can do.
+SCORE_DROP = 0.07
+RATE_RISE = 0.07
 GOAL_DROP = 2
 
 
-def harm(new: dict, plain: dict) -> list[str]:
-    """What the LoRA does clearly worse than no LoRA at all. Standing still is fine."""
-    a, b = new["rehearsal"], plain["rehearsal"]
+def harm(new: dict, old: dict) -> list[str]:
+    """What a new LoRA does clearly worse than another model. Standing still is fine."""
+    a, b = new["rehearsal"], old["rehearsal"]
     checks = {
-        "tool calls": new["score"] < plain["score"] - SCORE_DROP,
+        "tool calls": new["score"] < old["score"] - SCORE_DROP,
         "going in circles": a["repeat_rate"] > b["repeat_rate"] + RATE_RISE,
         "calls typed as prose": a["prose_rate"] > b["prose_rate"] + RATE_RISE,
         "ignoring the goal": a["on_goal"] < b["on_goal"] - GOAL_DROP,

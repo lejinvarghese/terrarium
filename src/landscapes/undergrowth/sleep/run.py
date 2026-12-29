@@ -65,20 +65,29 @@ def _gather(agent_id: str, base: BaseModel, folder) -> None:
     render_file(base, examples, folder / "rendered.jsonl")
 
 
+def _previous(agent_id: str, base: BaseModel) -> str | None:
+    """The LoRA the synth runs on now, if it is of the same base."""
+    now = registry.load().get(agent_id, {})
+    return now["tag"] if now.get("base") == base.key else None
+
+
 def _test(agent_id: str, base: BaseModel, tag: str, folder) -> list[str]:
-    """What the new model does clearly worse than the plain base, if anything."""
+    """What the new model does clearly worse than the plain base, or than the last LoRA."""
     cases = scenarios(agent_id)
-    before, after = (
-        {**evaluate(m, cases), "rehearsal": rehearse(agent_id, m)} for m in (base.tag, tag)
-    )
-    _say("before", _brief(before))
-    _say("after", _brief(after))
-    (folder / "eval.json").write_text(
-        json.dumps({"before": before, "after": after}, indent=2, ensure_ascii=False)
-    )
+    models = {"plain": base.tag, "lora": tag}
+    last = _previous(agent_id, base)
+    if last:
+        models["last"] = last
+    results = {
+        k: {**evaluate(m, cases), "rehearsal": rehearse(agent_id, m)} for k, m in models.items()
+    }
+    for k, result in results.items():
+        _say(k, _brief(result))
+    (folder / "eval.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
     known = _quiz(agent_id, base, tag, folder)
-    worse = harm(after, before)
-    _remember(agent_id, tag, {"plain": _numbers(before), "lora": _numbers(after)}, known, worse)
+    new = results["lora"]
+    worse = sorted({w for k in results if k != "lora" for w in harm(new, results[k])})
+    _remember(agent_id, tag, {k: _numbers(r) for k, r in results.items()}, known, worse)
     return worse
 
 
@@ -95,14 +104,15 @@ def _remember(agent_id: str, tag: str, scores: dict, known: dict, worse: list[st
 
 
 def _quiz(agent_id: str, base: BaseModel, tag: str, folder) -> dict:
-    """What the synth knows of its world: base and context, then LoRA and context."""
+    """What the synth knows of its world, from memory and with the facts in front of it."""
     plain, tuned = quiz(agent_id, base.tag), quiz(agent_id, tag)
     (folder / "quiz.md").write_text(side_by_side(plain, tuned))
     (folder / "quiz.json").write_text(
-        json.dumps({"base": plain, "lora": tuned}, indent=2, ensure_ascii=False)
+        json.dumps({"plain": plain, "lora": tuned}, indent=2, ensure_ascii=False)
     )
-    _say("quiz", f"base {plain['score']:.0%}, with LoRA {tuned['score']:.0%} (see quiz.md)")
-    return {"plain": plain["score"], "lora": tuned["score"]}
+    known = {"plain": plain["choices"], "lora": tuned["choices"]}
+    _say("quiz", known)
+    return known
 
 
 def _new_folder(agent_id: str, base: BaseModel):
@@ -132,6 +142,8 @@ def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, 
     worse = _test(agent_id, base, tag, folder)
     if worse:
         _say("held back", ", ".join(worse))
+    if wake:
+        registry.set_plain(base.tag)
     if wake and not worse:
         registry.attach(agent_id, today, tag, base.key)
     serve.prune(agent_id)

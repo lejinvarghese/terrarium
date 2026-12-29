@@ -29,8 +29,9 @@ After the test, `quiz.py` asks basic questions about the Undergrowth to the plai
 LoRA, both with the context a live chat has, and writes the answers side by side to `quiz.md`.
 
 A synth wakes on its latest LoRA, whether or not it scores better. It is held back only when the test
-shows it clearly worse than the plain base (`harm` in `evaluate.py`); the synth then keeps the LoRA it
-had. The quiz decides nothing.
+shows it clearly worse than the plain base or the LoRA it runs on now (`harm` in `evaluate.py`); the synth then keeps the LoRA it
+had. The multiple choice in the quiz is
+the measure of what it knows; it decides nothing.
 
 One night is a small nudge: everything a synth lived is gone over once, and a short history
 up to three times, to make about 600 examples. Every night's scores are added to `data/sleep/<agent>/history.jsonl`, for
@@ -46,7 +47,9 @@ Each night learns from two streams, shuffled together:
   transcripts with each tool call in its corrected form; evenings, notes, chats, walks and the
   landscape are plain text (`journey.py`).
 
-A call the cleaning step cannot put right is dropped from both.
+A call the cleaning step cannot put right is dropped from both. Words and a call made in one turn are
+logged as two steps, and are put back together. Acts a synth seldom does are repeated until each is
+practised at least a quarter as often as the commonest; nothing it lived is left out.
 
 **Changing the base model:** add a profile to `BASES` in `base.py`, point `DEFAULT_BASE` and
 `config.MODEL_NAME` at it, and run each synth again. Examples are stored as plain messages, and a

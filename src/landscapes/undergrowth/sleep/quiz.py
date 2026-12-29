@@ -2,10 +2,13 @@
 
 Both models get exactly the context a synth has in a live chat, so whatever one knows
 and the other does not came from training. Tools are off: this is about knowing, not
-looking up. Answers are marked by the words any right one must contain.
+looking up. What counts is the multiple choice, asked from memory and then with the facts
+in front of it. The open answers are there to be read: marking them by the words they
+contain favours whoever says more.
 """
 
 import json
+import random
 import re
 
 import ollama
@@ -26,6 +29,7 @@ from src.landscapes.undergrowth.store import Store
 
 ASKS = 2  # times each question is put, since replies vary
 DAYS_ASKED = 6
+SHUFFLES = 4  # times each choice is put, with other wrong answers in another order
 COMMON = set(
     "space hub collaborative specialized social synth synths landscape explore exploring "
     "exploration insights environments future related focusing between where which their "
@@ -145,8 +149,61 @@ def quiz(agent_id: str, model: str) -> dict:
         "model": model,
         "score": _share([e for e in log if not e["in_context"]]),
         "told": _share([e for e in log if e["in_context"]]),
+        "choices": choices(agent_id, model, system),
         "log": log,
     }
+
+
+def _choice_questions(agent_id: str) -> tuple[list[dict], str]:
+    """Which description belongs to this place or synth? With the facts that answer them all."""
+    with snapshot() as store:
+        rows = store.conn.execute("SELECT * FROM world_cells WHERE status='built' ORDER BY name")
+        places = [(r["name"], r["purpose"].strip()) for r in rows if r["purpose"]]
+    peers = [agent_registry.get_config(a) for a in agent_registry.list_agents() if a != agent_id]
+    synths = [(c["name"], ", ".join(c["interests"][:5])) for c in peers]
+    asked = [
+        _choice(f"What is {name}, here in {LANDSCAPE_DISPLAY_NAME}?", name, places, i)
+        for name, _ in places
+        for i in range(SHUFFLES)
+    ]
+    asked += [
+        _choice(f"What is {name} most drawn to?", name, synths, i)
+        for name, _ in synths
+        for i in range(SHUFFLES)
+    ]
+    facts = "\n".join(f"- {name}: {what}" for name, what in places + synths)
+    return asked, f"\n\nAbout {LANDSCAPE_DISPLAY_NAME}:\n{facts}"
+
+
+def _choice(ask: str, name: str, known: list[tuple[str, str]], turn: int) -> dict:
+    rng = random.Random(f"{name}{turn}")
+    true = dict(known)[name]
+    options = [true, *rng.sample([what for n, what in known if n != name], 3)]
+    rng.shuffle(options)
+    lines = [f"{k}. {o.replace(name, 'It')}" for k, o in zip("ABCD", options, strict=True)]
+    text = "\n".join([ask, *lines, "Answer with one letter only."])
+    return {"ask": text, "right": "ABCD"[options.index(true)]}
+
+
+def choices(agent_id: str, model: str, system: str) -> dict:
+    """The share answered right. Guessing gets a quarter."""
+    asked, facts = _choice_questions(agent_id)
+    return {
+        "memory": _picked(model, system, asked),
+        "with facts": _picked(model, system + facts, asked),
+    }
+
+
+def _picked(model: str, system: str, asked: list[dict]) -> float:
+    options = {**MODEL_OPTIONS, "temperature": 0, "num_predict": 4}
+    right = 0
+    for q in asked:
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": q["ask"]}]
+        with gpu_lock():
+            reply = ollama.chat(model=model, messages=messages, think=THINK, options=options)
+        letter = re.search(r"\b([ABCD])\b", reply["message"].get("content") or "")
+        right += bool(letter) and letter.group(1) == q["right"]
+    return round(right / max(1, len(asked)), 3)
 
 
 def _share(log: list[dict]) -> float:
