@@ -55,14 +55,22 @@ def _home(cfg: dict) -> str:
     )
 
 
+def _tool_layer(cfg: dict) -> str:
+    """How to use the tools, with a neighbour as the example of whom to write to."""
+    ids = agent_registry.list_agents()
+    after = ids.index(cfg["id"]) + 1 if cfg["id"] in ids else 0
+    peer = agent_registry.get_config(ids[after % len(ids)])["name"]
+    return TOOL_INSTRUCTIONS.format(peer=peer)
+
+
 def _task_layer(cfg: dict, task: str) -> list[str]:
     """How the agent should be working right now."""
     if task == EXPLORE:
-        return [cfg["drive"], LANDSCAPE_INSTRUCTIONS, TOOL_INSTRUCTIONS]
+        return [cfg["drive"], LANDSCAPE_INSTRUCTIONS, _tool_layer(cfg)]
     if task == CAFE:
         return [CAFE_BRIEF.format(cafe=CAFE_NAME, host=CAFE_HOST)]
     if task == WANDER:
-        return [WANDER_BRIEF, TOOL_INSTRUCTIONS]
+        return [WANDER_BRIEF, _tool_layer(cfg)]
     if task == COUNCIL:
         return [COUNCIL_BRIEF]
     return [CONVERSATION_BRIEF]

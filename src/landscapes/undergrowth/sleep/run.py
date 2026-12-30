@@ -24,7 +24,7 @@ from src.landscapes.undergrowth.sleep.base import (
     BaseModel,
 )
 from src.landscapes.undergrowth.sleep.dataset import describe, gather, is_new, key, practice
-from src.landscapes.undergrowth.sleep.evaluate import HARD, evaluate, harm, scenarios
+from src.landscapes.undergrowth.sleep.evaluate import asked, evaluate, harm, scenarios
 from src.landscapes.undergrowth.sleep.quiz import quiz, side_by_side
 from src.landscapes.undergrowth.sleep.rehearse import rehearse
 from src.landscapes.undergrowth.sleep.render import render_file
@@ -113,7 +113,7 @@ def _scores(agent_id: str, base: BaseModel, tag: str, plain: dict | None) -> dic
     results = {"plain": plain} if plain else {}
     for k, model in models.items():
         day = rehearse(agent_id, model)
-        results[k] = {**evaluate(model, cases), "rehearsal": day, "tests": HARD}
+        results[k] = {**evaluate(model, cases), "rehearsal": day, "tests": asked(agent_id)}
     return results
 
 
@@ -146,7 +146,7 @@ def _plain_before(agent_id: str, base: BaseModel) -> dict | None:
     oldest = (date.today() - timedelta(days=PLAIN_DAYS)).isoformat()
     for scored in sorted((SLEEP_DIR / agent_id).glob(f"*-{base.key}/scored.json"), reverse=True):
         known = json.loads(scored.read_text())
-        if known["day"] >= oldest and known["eval"]["tests"] == HARD:
+        if known["day"] >= oldest and known["eval"]["tests"] == asked(agent_id):
             return known
     return None
 

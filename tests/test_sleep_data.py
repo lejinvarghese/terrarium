@@ -56,10 +56,10 @@ def thought(text):
 
 
 @pytest.mark.parametrize("to", ["Aria (A002)", "aria", "A002"])
-def test_recipients_become_plain_ids(to):
+def test_recipients_become_plain_names(to):
     assert clean_args("A005", "write_message", {"to": to, "content": NOTE}) == (
         "write_message",
-        {"to": "A002", "content": NOTE},
+        {"to": "Aria", "content": NOTE},
     )
 
 
@@ -82,7 +82,7 @@ def test_an_old_telegram_share_becomes_a_discord_one():
 
 def test_a_call_typed_as_prose_is_recovered():
     text = f'Sharing:\n```\nwrite_message("Atlas (A001)", "{NOTE}")\n```\nDone.'
-    assert prose_calls("A005", text) == [("write_message", {"to": "A001", "content": NOTE})]
+    assert prose_calls("A005", text) == [("write_message", {"to": "Atlas", "content": NOTE})]
     assert prose_calls("A005", 'I used write_message("A001", unfinished') == []
 
 
@@ -112,7 +112,7 @@ def test_failures_guessed_urls_and_repeats_are_dropped():
     ]
     turns = clean_steps("A005", steps)
     assert [t["call"] for t in turns] == ["web_search", "web_fetch", "write_message"]
-    assert turns[-1]["fixed"] and turns[-1]["result"] == "Message left for A001."
+    assert turns[-1]["fixed"] and turns[-1]["result"] == "Message left for Atlas."
 
 
 @pytest.fixture
@@ -262,7 +262,7 @@ def test_a_whole_exploration_is_learned_with_its_calls_corrected(tmp_path):
         b.explorations()
     calls = [c["function"] for m in b.days[0]["transcript"] for c in m.get("tool_calls", [])]
     assert [c["name"] for c in calls] == ["web_search", "write_message", "write_message"]
-    assert [c["arguments"].get("to") for c in calls] == [None, "A002", "A003"]
+    assert [c["arguments"].get("to") for c in calls] == [None, "Aria", "Aris"]
     rows = render(FakeOllama(), BASES[DEFAULT_BASE], b.days[0])
     text = "".join(r["completion"] for r in rows)
     assert all(r["prompt"] == "" for r in rows) and "Explore swarms" in text

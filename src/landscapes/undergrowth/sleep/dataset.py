@@ -41,7 +41,7 @@ from src.landscapes.undergrowth.sleep.clean import (
 from src.landscapes.undergrowth.sleep.facts import PASSAGES, Facts
 from src.landscapes.undergrowth.sleep.journey import MAX_CALLS, Journey
 from src.landscapes.undergrowth.store import Store
-from src.landscapes.undergrowth.tools import REPEATED, Toolbox
+from src.landscapes.undergrowth.tools import REPEATED, Toolbox, by_name
 from src.landscapes.undergrowth.visits import Visits
 from src.landscapes.undergrowth.wander import Walk, _kickoff
 from src.landscapes.undergrowth.world import World
@@ -307,14 +307,15 @@ class Builder:
 
     # -- walks: every good turn of the real ones, and a few generated first steps ---
     def walked(self) -> None:
+        tools, system = self._walking()
         rows = self.store.conn.execute(
             "SELECT t.* FROM transcripts t JOIN episodes e ON e.id = t.episode_id "
             "WHERE t.agent_id=? AND e.objective LIKE '[wander]%' ORDER BY e.id",
             (self.agent_id,),
         )
         for row in rows.fetchall():
-            messages, tools = json.loads(row["messages"]), json.loads(row["tools"])
-            history = messages[:2]
+            messages = json.loads(by_name(row["messages"]))
+            history = [{**messages[0], "content": system}, *messages[1:2]]
             for m, after in zip(messages[2:], messages[3:], strict=False):
                 kept = clean_turn(self.agent_id, m, after)
                 if kept and not _already_done(kept, history):
@@ -322,11 +323,16 @@ class Builder:
                     self.add(f"walk:{name}", f"ep{row['episode_id']}", history, kept, tools)
                 history.append(kept or m)
 
+    def _walking(self) -> tuple[list, str]:
+        """The tools and the brief a synth sets out with."""
+        walk = Walk(self.store, World(self.store), Visits(self.store.conn), self.agent_id, "")
+        tools = Toolbox(self.store, self.agent_id, self.cfg["name"], extra=walk).schemas
+        return tools, prompts.compose(self.cfg, task=prompts.WANDER, delivery="channel")
+
     def walks(self) -> None:
         visits, world = Visits(self.store.conn), World(self.store)
         walk = Walk(self.store, world, visits, self.agent_id, "")
-        tools = Toolbox(self.store, self.agent_id, self.cfg["name"], extra=walk).schemas
-        system = prompts.compose(self.cfg, task=prompts.WANDER, delivery="channel")
+        tools, system = self._walking()
         history = [
             {"role": "system", "content": system},
             {"role": "user", "content": _kickoff(walk, self.store, visits)},
@@ -365,7 +371,12 @@ def slips(store: Store, agent_id: str, count: int = SLIPS) -> list[dict]:
 def _until_slip(agent_id: str, steps: list[dict]) -> list[dict]:
     """The conversation before the first prose call; empty when there is none worth replaying."""
     at = next((i for i, s in enumerate(steps) if prose_calls(agent_id, s["content"] or "")), 0)
-    return _joined([m for s in steps[:at] for m in _as_lived(s)]) if at >= 2 else []
+    return _named(_joined([m for s in steps[:at] for m in _as_lived(s)])) if at >= 2 else []
+
+
+def _named(lived):
+    """A conversation, or a turn of one, with the synths called by name throughout."""
+    return json.loads(by_name(json.dumps(lived, ensure_ascii=False)))
 
 
 def _joined(messages: list[dict]) -> list[dict]:
@@ -432,6 +443,7 @@ def gather(agent_id: str, seed: object = 0, db_path: Path = DB_PATH) -> list[dic
         examples += Journey(store, agent_id).everything() + b.days
         examples += b.facts(len(examples))
     for e in examples:
+        e.update({k: _named(e[k]) for k in ("messages", "target", "transcript") if k in e})
         e["split"] = "held" if _held(f"{e['synth']}{e['group']}") else "train"
     return examples
 

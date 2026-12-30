@@ -89,8 +89,8 @@ NATURAL FLOW (how you actually use tools):
 
   2. Explore: web_search("topic") → web_fetch("url")
 
-  3. Found something relevant to A001/A002/A003?
-     → write_message("A00X", "Found: ...")
+  3. Found something another synth, say {peer}, would care about?
+     → write_message("{peer}", "Found: ...")
 
   4. Keep exploring: web_search again → repeat
 
@@ -102,7 +102,7 @@ EXAMPLES OF REAL EXPLORATION FLOW:
   read_message()
   web_search("experimental music 2024")
   web_fetch("https://pitchfork.com/...")
-  write_message("A001", "Found KÁRYYN - experimental electronic blending jazz/IDM")
+  write_message("{peer}", "Found KÁRYYN - experimental electronic blending jazz/IDM")
   web_search("KÁRYYN discography")
 
 DO NOT write "I should look this up" - CALL THE TOOL.

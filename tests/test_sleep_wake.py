@@ -94,9 +94,11 @@ def param(name, *fields):
     return {"function": {"name": name, "parameters": {"properties": props, "required": [*fields]}}}
 
 
+NOTE_TOOL = param("write_message", "to", "content")
+NOTE_TOOL["function"]["parameters"]["properties"]["to"]["enum"] = ["Aria", "Aris", "all"]
 SCENE = {
     "messages": [{"role": "tool", "content": "see https://a.example/one"}],
-    "tools": [param("write_message", "to", "content"), param("web_fetch", "url")],
+    "tools": [NOTE_TOOL, param("web_fetch", "url")],
     "expect": {"write_message", "web_fetch"},
     "places": [],
 }
@@ -105,7 +107,9 @@ SCENE = {
 @pytest.mark.parametrize(
     ("call", "ok"),
     [
+        (("write_message", {"to": "Aria", "content": "hi"}), True),
         (("write_message", {"to": "A002", "content": "hi"}), True),
+        (("write_message", {"to": "A005", "content": "hi"}), False),  # not on offer: itself
         (("write_message", {"to": "Aria (A002)", "content": "hi"}), False),
         (("web_fetch", {"url": "https://a.example/one"}), True),
         (("web_fetch", {"url": "https://guessed.example"}), False),

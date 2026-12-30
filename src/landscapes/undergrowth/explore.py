@@ -53,7 +53,7 @@ def _peer_roster(agent_id: str) -> str:
         if pid == agent_id:
             continue
         c = agent_registry.get_config(pid)
-        peers.append(f"  - {c['name']} ({pid}): {c.get('archetype', 'explorer')}")
+        peers.append(f"  - {c['name']}: {c.get('archetype', 'explorer')}")
     return "\n".join(peers) if peers else "  (you are the only agent so far)"
 
 
@@ -96,9 +96,7 @@ def _build_kickoff(
             f'"{walked["reflection"]}"'
         )
     if inbox:
-        notes = "\n".join(
-            f"  - {m['from_name']} ({m['from_agent']}): {m['content']}" for m in inbox
-        )
+        notes = "\n".join(f"  - {m['from_name']}: {m['content']}" for m in inbox)
         parts.append(f"\nNotes waiting for you:\n{notes}")
     if told:
         parts.append(conversations.as_background(told))

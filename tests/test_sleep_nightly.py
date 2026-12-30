@@ -8,7 +8,7 @@ import pytest
 
 from src.landscapes.undergrowth.sleep import nightly, registry, run, serve
 from src.landscapes.undergrowth.sleep.base import BASES, DEFAULT_BASE
-from src.landscapes.undergrowth.sleep.evaluate import HARD
+from src.landscapes.undergrowth.sleep.evaluate import asked
 
 
 def test_the_night_ends_the_next_morning():
@@ -45,7 +45,9 @@ def test_synths_are_asleep_only_while_one_trains(tmp_path):
     assert not registry.asleep(note)
 
 
-@pytest.mark.parametrize(("days", "tests", "found"), [(1, HARD, 1), (9, HARD, 0), (1, {}, 0)])
+@pytest.mark.parametrize(
+    ("days", "tests", "found"), [(1, asked("A005"), 1), (9, asked("A005"), 0), (1, {}, 0)]
+)
 def test_plain_scores_are_used_for_a_week_while_the_tests_are_the_same(
     monkeypatch, tmp_path, days, tests, found
 ):

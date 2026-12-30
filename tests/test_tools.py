@@ -7,7 +7,7 @@ import pytest
 from src.landscapes.undergrowth import prompts, tools
 from src.landscapes.undergrowth.agents import agent_registry
 from src.landscapes.undergrowth.config import MODEL_OPTIONS, REFLECTION_PROMPT
-from src.landscapes.undergrowth.explore import _build_kickoff
+from src.landscapes.undergrowth.explore import _build_kickoff, _build_system_prompt
 from src.landscapes.undergrowth.store import Store
 from src.landscapes.undergrowth.tools import Toolbox
 
@@ -88,7 +88,7 @@ def test_notes_to_people_are_refused_and_say_who_can_be_written_to(board, to):
     result = Toolbox(board, "A001", "Atlas").call(
         "write_message", {"to": to or "x", "content": "hi"}
     )
-    assert "not a synth" in result and "A001 (Atlas)" in result
+    assert "not a synth" in result and "Aria, Aris" in result and "A00" not in result
     assert board.notes == []
 
 
@@ -139,7 +139,7 @@ def test_an_exact_repeat_is_turned_away_without_running(tmp_path, monkeypatch):
     assert box.call("web_search", {"query": "bees"}) == "results"
     assert ran == ["Swarms", "bees"]
     note = {"to": "A002", "content": "Swarms elect a leader by shouting."}
-    assert box.call("write_message", note) == "Message left for A002."
+    assert box.call("write_message", note) == "Message left for Aria."
     assert box.call("write_message", {**note, "to": "Atlas"}) == tools.REPEATED["write_message"]
 
 
@@ -154,7 +154,7 @@ def test_a_note_can_name_several_synths(tmp_path):
     store = Store(tmp_path / "m.db", tmp_path / "logs")
     box = tools.Toolbox(store, "A005", "Aero")
     several = {"to": "Atlas, A002 and Lyra (A007)", "content": "Bees vote with dances."}
-    assert box.call("write_message", several) == "Message left for A001, A002, A007."
+    assert box.call("write_message", several) == "Message left for Atlas, Aria, Lyra."
     assert "not a synth" in box.call("write_message", {"to": "Atlas, Bob", "content": "Hm."})
     assert [m["from_name"] for m in store.read_messages("A007", mark_read=False)] == ["Aero"]
 
@@ -164,3 +164,29 @@ def test_the_day_opens_and_closes_on_its_own_goal():
     text = _build_kickoff("Explore glaciers", carry, [])
     assert text.startswith("Today's exploration goal: Explore glaciers")
     assert text.rindex("Explore glaciers") > text.index("HMAC all day.")
+
+
+def test_synths_write_to_each_other_by_name_and_never_to_themselves(tmp_path):
+    store = Store(tmp_path / "n.db", tmp_path / "logs")
+    box = tools.Toolbox(store, "A002", "Aria")
+    schema = next(s for s in box.schemas if s["function"]["name"] == "write_message")
+    offered = schema["function"]["parameters"]["properties"]["to"]["enum"]
+    assert "Atlas" in offered and "all" in offered and "Aria" not in offered
+    for me in ("A002", "Aria"):
+        said = box.call("write_message", {"to": me, "content": f"A note to {me}."})
+        assert "you are Aria" in said and "Atlas" in said
+    both = {"to": "Aria and Lyra", "content": "Bees vote with dances."}
+    assert box.call("write_message", both) == "Message left for Lyra."
+
+
+def test_nothing_a_synth_reads_calls_anyone_by_id():
+    for agent_id in agent_registry.list_agents():
+        cfg = agent_registry.get_config(agent_id)
+        shown = _build_system_prompt(cfg) + prompts.compose(cfg, task=prompts.WANDER)
+        shown += json.dumps(tools.Toolbox(None, agent_id, cfg["name"]).schemas)
+        assert "A00" not in shown and "{peer}" not in shown
+        assert f'write_message("{cfg["name"]}"' not in shown
+
+
+def test_ids_in_a_text_become_names():
+    assert tools.by_name("Aria (A002), A001 (Atlas) and A003") == "Aria, Atlas and Aris"

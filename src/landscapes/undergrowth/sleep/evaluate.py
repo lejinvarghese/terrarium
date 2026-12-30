@@ -4,8 +4,8 @@ Most scenarios are one turn with canned tool results, on subjects no synth has
 explored; the rest replay real moments when a synth got a call wrong. Replies are judged raw, before the toolbox forgives anything.
 """
 
+import hashlib
 import json
-import re
 from collections import defaultdict
 
 import ollama
@@ -22,7 +22,7 @@ from src.landscapes.undergrowth.config import (
 from src.landscapes.undergrowth.explore import _build_kickoff, _build_system_prompt
 from src.landscapes.undergrowth.sleep.clean import TOOL_TALK
 from src.landscapes.undergrowth.sleep.dataset import _call, slips, snapshot
-from src.landscapes.undergrowth.tools import Toolbox
+from src.landscapes.undergrowth.tools import Toolbox, by_name
 from src.landscapes.undergrowth.visits import Visits
 from src.landscapes.undergrowth.wander import Walk, _kickoff
 from src.landscapes.undergrowth.world import World
@@ -36,7 +36,14 @@ SUBJECTS = [
     ("bell-ringing notation", "Change ringers write permutations as columns of numbers."),
 ]
 HARD = {"replayed slip": 4, "walk": 12}  # asked more than once, since replies vary
-PLAIN_ID = re.compile(r"A00[1-7]|all")
+
+
+def asked(agent_id: str) -> dict:
+    """What marks two scores as of the same tests: how often each is asked, and the brief and
+    tools they are asked with."""
+    cfg = agent_registry.get_config(agent_id)
+    brief = [_build_system_prompt(cfg), Toolbox(None, agent_id, cfg["name"]).schemas]
+    return {**HARD, "brief": hashlib.sha256(json.dumps(brief).encode()).hexdigest()[:12]}
 
 
 def _results(topic: str, fact: str) -> str:
@@ -127,7 +134,8 @@ def _good_args(name: str, args: dict, scenario: dict) -> bool:
     if set(args) - set(schema["properties"]):
         return False
     if name == "write_message":
-        return bool(PLAIN_ID.fullmatch(args["to"]))
+        known = schema["properties"]["to"]["enum"]
+        return "(" not in args["to"] and by_name(args["to"]) in known
     if name == "web_fetch":
         return args["url"] in json.dumps(scenario["messages"])
     if name == "visit":

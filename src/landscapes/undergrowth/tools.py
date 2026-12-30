@@ -3,7 +3,7 @@
   web_search(query)            Tavily if a key is set, else DuckDuckGo (keyless).
   web_fetch(url)               Fetch a page and return cleaned, truncated text.
   read_message()               Read notes peers left for this agent.
-  write_message(to, content)   Leave a note for another synth (id, name, or "all").
+  write_message(to, content)   Leave a note for another synth (its name, or "all").
   note_to_self(topic)          Save something for the next exploration.
   share_to_discord(text)       Queue a find for the people's Discord channel (the default).
   send_telegram_message(text)  Send a find to a person on Telegram (opt-in, share="telegram").
@@ -13,6 +13,7 @@
   .call(name, args) -> str    dispatch + always return a string result
 """
 
+import copy
 import html
 import json
 import os
@@ -297,10 +298,21 @@ def _discord_schema() -> dict:
     }
 
 
-def _synth_roster() -> str:
-    return ", ".join(
-        f"{a} ({agent_registry.get_config(a)['name']})" for a in agent_registry.list_agents()
-    )
+def _name(agent_id: str) -> str:
+    return agent_registry.get_config(agent_id)["name"]
+
+
+def _peer_names(agent_id: str | None = None) -> list[str]:
+    """Everyone a synth can write to, by name: the others, never itself."""
+    return [_name(a) for a in agent_registry.list_agents() if a != agent_id]
+
+
+def by_name(text: str) -> str:
+    """Text with synths called by name wherever it has an id: "Aria (A002)" and "A002" are Aria."""
+    for a in agent_registry.list_agents():
+        name = _name(a)
+        text = re.sub(rf"\b{name} \({a}\)|\b{a} \({name}\)|\b{a}\b", name, text)
+    return text
 
 
 TOOL_SCHEMAS = [
@@ -350,8 +362,8 @@ TOOL_SCHEMAS = [
                 "properties": {
                     "to": {
                         "type": "string",
-                        "description": f"one recipient: {_synth_roster()}, or 'all' for everyone",
-                        "enum": [*agent_registry.list_agents(), "all"],
+                        "description": "the synth's name, or 'all' for everyone",
+                        "enum": [*_peer_names(), "all"],
                     },
                     "content": {
                         "type": "string",
@@ -404,6 +416,15 @@ REPEATED = {
 FIND_MAX_CHARS = 1200
 
 
+def _offered_to(agent_id: str, schema: dict) -> dict:
+    """A tool as one synth sees it: its own name is not among those it can write to."""
+    if schema["function"]["name"] != "write_message":
+        return schema
+    schema = copy.deepcopy(schema)
+    schema["function"]["parameters"]["properties"]["to"]["enum"] = [*_peer_names(agent_id), "all"]
+    return schema
+
+
 class Toolbox:
     """Binds the tools to one agent and the shared Store.
 
@@ -430,7 +451,7 @@ class Toolbox:
         self.done: set[tuple[str, str]] = set()
         self.extra = extra  # more tools a context brings: .schemas and .handlers()
         offered = [
-            *TOOL_SCHEMAS,
+            *(_offered_to(agent_id, s) for s in TOOL_SCHEMAS),
             *([SHARE_SCHEMAS[share]] if share in SHARE_SCHEMAS else []),
             *(extra.schemas if extra else []),
         ]
@@ -480,7 +501,7 @@ class Toolbox:
         msgs = self.store.read_messages(self.agent_id, mark_read=True)
         if not msgs:
             return "No new messages."
-        return "\n".join(f"From {m['from_name']} ({m['from_agent']}): {m['content']}" for m in msgs)
+        return "\n".join(f"From {m['from_name']}: {m['content']}" for m in msgs)
 
     @staticmethod
     def _synth_id(to: str) -> str | None:
@@ -502,13 +523,18 @@ class Toolbox:
 
     @staticmethod
     def _synth_ids(to: str, sender: str) -> list[str]:
-        """Everyone a recipient names, one or several. Empty when any of them is not a synth."""
+        """Everyone a recipient names, one or several. Empty when any of them is not a synth.
+
+        The sender is left out, unless it named nobody else.
+        """
         parts = [p for p in re.split(r"\s*(?:[,;&]|\band\b)\s*", to) if p.strip()]
         found = {Toolbox._synth_id(p) for p in parts}
         everyone = {a for a in agent_registry.list_agents() if a != sender}
         if None in found:
             return []
-        return ["all"] if "all" in found or everyone <= found else sorted(found)
+        if "all" in found or everyone <= found:
+            return ["all"]
+        return sorted(found - {sender} or found)
 
     def _write_message(self, to: str, content: str) -> str:
         content = (content or "").strip()
@@ -517,12 +543,17 @@ class Toolbox:
         targets = self._synth_ids(to or "all", self.agent_id)
         if not targets:
             return (
-                f"write_message error: '{to}' is not a synth. Notes go to {_synth_roster()}, "
-                "or 'all'. People do not read this board."
+                f"write_message error: '{to}' is not a synth. Notes go to "
+                f"{', '.join(_peer_names(self.agent_id))}, or 'all'. People do not read this board."
+            )
+        if targets == [self.agent_id]:
+            return (
+                f"write_message error: you are {self.agent_name}. Notes go to "
+                f"{', '.join(_peer_names(self.agent_id))}, or 'all'."
             )
         for target in targets:
             self.store.write_message(self.agent_id, self.agent_name, target, content)
-        return f"Message left for {', '.join(targets)}."
+        return f"Message left for {', '.join(t if t == 'all' else _name(t) for t in targets)}."
 
     def _share_to_discord(self, text: str) -> str:
         """Queue a find for the people's channel, at most a couple of distinct ones a day."""

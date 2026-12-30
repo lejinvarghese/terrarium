@@ -1,14 +1,14 @@
 """Deterministic clean-up of what a synth did in a day.
 
 Only fixes with one right answer happen here: tool calls written out as prose
-become calls, recipients become plain ids, and failures, repeats and runaways go.
+become calls, recipients become plain names, and failures, repeats and runaways go.
 """
 
 import ast
 import json
 import re
 
-from src.landscapes.undergrowth.tools import SHARE_SCHEMAS, TOOL_SCHEMAS, Toolbox
+from src.landscapes.undergrowth.tools import SHARE_SCHEMAS, TOOL_SCHEMAS, Toolbox, by_name
 
 SCHEMAS = {s["function"]["name"]: s["function"]["parameters"] for s in TOOL_SCHEMAS}
 SCHEMAS["share_to_discord"] = SHARE_SCHEMAS["discord"]["function"]["parameters"]
@@ -61,8 +61,10 @@ def clean_args(agent_id: str, name: str, args: dict) -> tuple[str, dict] | None:
         return None
     if "to" in args:
         found = Toolbox._synth_ids(args["to"], agent_id)
-        args["to"] = found[0] if len(found) == 1 else None
-    return None if args.get("to", "all") in (None, agent_id) else (name, args)
+        if len(found) != 1 or found == [agent_id]:
+            return None
+        args["to"] = by_name(found[0])
+    return name, args
 
 
 def _text(value) -> bool:
