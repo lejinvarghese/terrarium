@@ -6,8 +6,10 @@ python -m src.landscapes.undergrowth.sleep.run --agent A005
 
 import json
 import os
+import random
 import subprocess
-from datetime import date
+from datetime import date, timedelta
+from pathlib import Path
 
 import click
 
@@ -21,21 +23,27 @@ from src.landscapes.undergrowth.sleep.base import (
     TRAIN_PYTHON,
     BaseModel,
 )
-from src.landscapes.undergrowth.sleep.dataset import build, describe
-from src.landscapes.undergrowth.sleep.evaluate import evaluate, harm, scenarios
+from src.landscapes.undergrowth.sleep.dataset import describe, gather, key, practice
+from src.landscapes.undergrowth.sleep.evaluate import HARD, evaluate, harm, scenarios
 from src.landscapes.undergrowth.sleep.quiz import quiz, side_by_side
 from src.landscapes.undergrowth.sleep.rehearse import rehearse
 from src.landscapes.undergrowth.sleep.render import render_file
 
+PLAIN_DAYS = 7  # the plain base does not change, so its scores are used again this long
 
-def _train(base: BaseModel, folder, steps: int | None, minutes: float, offload: bool) -> dict:
+
+def _train(
+    base: BaseModel, folder, steps: int | None, minutes: float, offload: bool, start: Path | None
+) -> dict:
     trainer = SLEEP_DIR.parents[1] / "src/landscapes/undergrowth/sleep/train.py"
     cmd = [str(TRAIN_PYTHON), str(trainer), "--data", str(folder / "rendered.jsonl")]
     cmd += ["--out", str(folder / "adapter"), "--base", json.dumps(base.as_dict())]
     cmd += ["--minutes", str(minutes), *(["--steps", str(steps)] if steps else [])]
     if offload:
         cmd.append("--offload")
-    with gpu_lock():
+    if start:
+        cmd += ["--start", str(start / "adapter")]
+    with gpu_lock(), registry.sleeping():
         serve.unload()
         with (folder / "train.log").open("w") as log:
             env = {**os.environ, "HF_HUB_OFFLINE": "1"}
@@ -57,8 +65,31 @@ def _brief(result: dict) -> str:
     )
 
 
-def _gather(agent_id: str, base: BaseModel, folder) -> None:
-    examples = build(agent_id)
+def _start(agent_id: str, base: BaseModel) -> Path | None:
+    """The night to go on from: the one the synth runs on, if there is one for this base."""
+    now = registry.load().get(agent_id, {})
+    folder = SLEEP_DIR / agent_id / f"{now.get('night')}-{base.key}"
+    going = now.get("base") == base.key and (folder / "adapter").is_dir()
+    return folder if going else None
+
+
+def _lived(start: Path) -> set[str]:
+    """Keys of all there was to learn from when an earlier night was trained."""
+    known = start / "lived.json"
+    if known.exists():
+        return set(json.loads(known.read_text()))
+    with (start / "examples.jsonl").open() as fh:
+        return {key(json.loads(line)) for line in fh}
+
+
+def _gather(agent_id: str, base: BaseModel, folder, start: Path | None) -> None:
+    pool = gather(agent_id, folder.name)
+    (folder / "lived.json").write_text(json.dumps(sorted({key(e) for e in pool})))
+    lived = _lived(start) if start else None
+    examples = practice(pool, random.Random(folder.name), lived)
+    if start:
+        news = {key(e) for e in examples} - lived
+        _say("goes on", f"from {start.name}, with {len(news)} new things to learn")
     with (folder / "examples.jsonl").open("w") as fh:
         fh.writelines(json.dumps(e, ensure_ascii=False) + "\n" for e in examples)
     _say("data", describe(examples))
@@ -71,25 +102,53 @@ def _previous(agent_id: str, base: BaseModel) -> str | None:
     return now["tag"] if now.get("base") == base.key else None
 
 
+def _scores(agent_id: str, base: BaseModel, tag: str, plain: dict | None) -> dict:
+    """The new LoRA, the last one and the plain base, all on the same tests."""
+    cases, last = scenarios(agent_id), _previous(agent_id, base)
+    models = {"lora": tag}
+    if not plain:
+        models["plain"] = base.tag
+    if last and last != tag:
+        models["last"] = last
+    results = {"plain": plain} if plain else {}
+    for k, model in models.items():
+        day = rehearse(agent_id, model)
+        results[k] = {**evaluate(model, cases), "rehearsal": day, "tests": HARD}
+    return results
+
+
 def _test(agent_id: str, base: BaseModel, tag: str, folder) -> tuple[list[str], list[str]]:
     """What the new model does clearly worse than the plain base or the last LoRA, and what
     the last LoRA does clearly worse than the plain base."""
-    cases = scenarios(agent_id)
-    models = {"plain": base.tag, "lora": tag}
-    last = _previous(agent_id, base)
-    if last:
-        models["last"] = last
-    results = {
-        k: {**evaluate(m, cases), "rehearsal": rehearse(agent_id, m)} for k, m in models.items()
-    }
+    known = _plain_before(agent_id, base)
+    results = _scores(agent_id, base, tag, known and known["eval"])
     for k, result in results.items():
         _say(k, _brief(result))
     (folder / "eval.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
-    known = _quiz(agent_id, base, tag, folder)
+    knows = _quiz(agent_id, base, tag, folder, known)
+    if not known:
+        _keep_plain(folder, results["plain"])
     new = results["lora"]
     worse = sorted({w for k in results if k != "lora" for w in harm(new, results[k])})
-    _remember(agent_id, tag, {k: _numbers(r) for k, r in results.items()}, known, worse)
-    return worse, harm(results["last"], results["plain"]) if last else []
+    _remember(agent_id, tag, {k: _numbers(r) for k, r in results.items()}, knows, worse)
+    return worse, harm(results["last"], results["plain"]) if "last" in results else []
+
+
+def _keep_plain(folder: Path, result: dict) -> None:
+    """The plain base's scores, for the rest of the week."""
+    answers = json.loads((folder / "quiz.json").read_text())["plain"]
+    scored = {"day": date.today().isoformat(), "eval": result, "quiz": answers}
+    (folder / "scored.json").write_text(json.dumps(scored))
+
+
+def _plain_before(agent_id: str, base: BaseModel) -> dict | None:
+    """The plain base's scores from this week, if the tests are still the same."""
+    oldest = (date.today() - timedelta(days=PLAIN_DAYS)).isoformat()
+    for scored in sorted((SLEEP_DIR / agent_id).glob(f"*-{base.key}/scored.json"), reverse=True):
+        known = json.loads(scored.read_text())
+        if known["day"] >= oldest and known["eval"]["tests"] == HARD:
+            return known
+    return None
 
 
 def _numbers(result: dict) -> dict:
@@ -104,16 +163,17 @@ def _remember(agent_id: str, tag: str, scores: dict, known: dict, worse: list[st
         fh.write(json.dumps(line) + "\n")
 
 
-def _quiz(agent_id: str, base: BaseModel, tag: str, folder) -> dict:
+def _quiz(agent_id: str, base: BaseModel, tag: str, folder, known: dict | None) -> dict:
     """What the synth knows of its world, from memory and with the facts in front of it."""
-    plain, tuned = quiz(agent_id, base.tag), quiz(agent_id, tag)
+    plain = known["quiz"] if known else quiz(agent_id, base.tag)
+    tuned = quiz(agent_id, tag)
     (folder / "quiz.md").write_text(side_by_side(plain, tuned))
     (folder / "quiz.json").write_text(
         json.dumps({"plain": plain, "lora": tuned}, indent=2, ensure_ascii=False)
     )
-    known = {"plain": plain["choices"], "lora": tuned["choices"]}
-    _say("quiz", known)
-    return known
+    knows = {"plain": plain["choices"], "lora": tuned["choices"]}
+    _say("quiz", knows)
+    return knows
 
 
 def _new_folder(agent_id: str, base: BaseModel):
@@ -138,12 +198,15 @@ def _wake(agent_id, night_label, tag, base: BaseModel, worse: list, last_worse: 
         registry.detach(agent_id)
 
 
-def night(agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, wake: bool) -> None:
+def night(
+    agent_id: str, base: BaseModel, steps, minutes: float, offload: bool, wake: bool, scratch: bool
+) -> None:
     today, folder = _new_folder(agent_id, base)
     serve.ensure_base(base)
     serve.ensure_weights(base)
-    _gather(agent_id, base, folder)
-    report = _train(base, folder, steps, minutes, offload)
+    start = None if scratch else _start(agent_id, base)
+    _gather(agent_id, base, folder, start)
+    report = _train(base, folder, steps, minutes, offload, start)
     _say("training", {k: v for k, v in report.items() if k != "log"})
     morning(agent_id, base, today, folder, wake)
 
@@ -170,14 +233,15 @@ def morning(agent_id: str, base: BaseModel, today: str, folder, wake: bool) -> N
 @click.option("--minutes", default=40.0, help="Stop training after this long.")
 @click.option("--offload/--no-offload", default=True, help="Keep activations in CPU memory.")
 @click.option("--again", help="Only register and test this earlier night, such as 2026-12-29.")
+@click.option("--scratch", is_flag=True, help="Learn everything anew, not from the last LoRA.")
 @click.option("--wake/--no-wake", default=True, help="Attach the LoRA unless it does harm.")
-def main(agent, base, steps, minutes, offload, again, wake):
+def main(agent, base, steps, minutes, offload, again, scratch, wake):
     """Synths keep running on the default base: a LoRA for another one is only tried out."""
     wake = wake and base == DEFAULT_BASE
     if again:
         morning(agent, BASES[base], again, SLEEP_DIR / agent / f"{again}-{base}", wake)
     else:
-        night(agent, BASES[base], steps, minutes, offload, wake)
+        night(agent, BASES[base], steps, minutes, offload, wake, scratch)
 
 
 if __name__ == "__main__":

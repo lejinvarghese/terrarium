@@ -11,6 +11,9 @@ VIRTUAL_ENV=$PWD/.venv-sleep uv pip install --index-strategy unsafe-best-match \
 uvx --from huggingface_hub hf download Qwen/Qwen2.5-3B-Instruct
 git clone --depth 1 https://github.com/ggml-org/llama.cpp data/sleep/llama.cpp
 
+# every synth, one after another, until 05:30; this is what the schedule runs at 23:00
+PYTHONPATH=. .venv/bin/python -m src.landscapes.undergrowth.sleep.nightly
+
 # one synth's night; --no-wake trains and tests without attaching
 PYTHONPATH=. .venv/bin/python -m src.landscapes.undergrowth.sleep.run --agent A005
 ```
@@ -36,8 +39,13 @@ shows it clearly worse than the plain base or the LoRA it runs on now (`harm` in
 had, or goes back to the plain base if that LoRA now tests clearly worse too. The multiple choice in the quiz is
 the measure of what it knows; it decides nothing.
 
-One night is a small nudge: everything a synth lived is gone over once, and a short history
-up to three times, to make about 600 examples. Every night's scores are added to `data/sleep/<agent>/history.jsonl`, for
+A synth's first night goes over everything it has lived once, and a short history up to three
+times, to make about 600 examples. Every later night goes on from the LoRA it runs on, with all
+that is new and a different handful of older things (`NIGHT` in `dataset.py`), and the result is
+mixed half and half with where it began (`blend` in `base.py`). `--scratch` starts over.
+
+The plain base is tested once a week, each new LoRA and the one before it every night. While a LoRA
+trains, the synths answer on Discord that they are asleep. Every night's scores are added to `data/sleep/<agent>/history.jsonl`, for
 both the LoRA and the plain base, so progress can be followed over months.
 
 Everything a night produces is in `data/sleep/<agent>/<date>-<base>/`.

@@ -5,6 +5,7 @@ corrected form, and the rest as plain text (see journey.py). Each of the others 
 the turn the synth should produce. Works on a snapshot; the live database is only read.
 """
 
+import hashlib
 import json
 import math
 import random
@@ -59,6 +60,9 @@ VISITS = 8
 SLIPS = 16
 RARE = 0.25  # every kind of act is practised at least this often, next to the commonest
 MOST_COPIES = 4
+NIGHT = 360  # examples in a night that builds on an earlier one, before the rare are repeated
+HELD = 40  # held-out examples such a night is scored on
+RETOLD = {"fact", "memory:facts", "moved on"}  # made anew each time, so never news
 NUDGES = {
     "web_search": (FOLLOWUP_PROMPTS[0], FOLLOWUP_PROMPTS[1], FOLLOWUP_PROMPTS[4]),
     "web_fetch": (FOLLOWUP_PROMPTS[0], FOLLOWUP_PROMPTS[3]),
@@ -405,8 +409,13 @@ def _some(pool: list[dict], source: str, n: int, rng: random.Random) -> list[dic
     return rng.sample(found, min(n, len(found)))
 
 
-def build(agent_id: str, seed: int = 0, db_path: Path = DB_PATH) -> list[dict]:
-    """Every training example for one synth, split by episode into train and held-out."""
+def build(agent_id: str, seed: object = 0, db_path: Path = DB_PATH) -> list[dict]:
+    """Every training example for one synth: a full night, learned from the start."""
+    return practice(gather(agent_id, seed, db_path), random.Random(f"{agent_id}{seed}"))
+
+
+def gather(agent_id: str, seed: object = 0, db_path: Path = DB_PATH) -> list[dict]:
+    """All there is to learn from, split by episode into train and held-out."""
     rng = random.Random(f"{agent_id}{seed}")
     with snapshot(db_path) as store:
         b = Builder(store, agent_id, rng)
@@ -422,13 +431,43 @@ def build(agent_id: str, seed: int = 0, db_path: Path = DB_PATH) -> list[dict]:
         examples += shared_calls(store, agent_id, rng)
         examples += Journey(store, agent_id).everything() + b.days
         examples += b.facts(len(examples))
-    groups = sorted({f"{e['synth']}{e['group']}" for e in examples})
-    held = set(rng.sample(groups, max(1, len(groups) // 10)))
     for e in examples:
-        e["split"] = "held" if f"{e['synth']}{e['group']}" in held else "train"
-    examples += _more_of_the_rare(examples)
+        e["split"] = "held" if _held(f"{e['synth']}{e['group']}") else "train"
+    return examples
+
+
+def _held(group: str) -> bool:
+    """One group in ten, and the same ones every night, so none is trained on later."""
+    return hashlib.sha256(group.encode()).digest()[0] % 10 == 0
+
+
+def key(e: dict) -> str:
+    """What an example is of: the episode it came from, or a memory's own words."""
+    return e.get("text") or f"{e['synth']}{e['group']}"
+
+
+def _news(e: dict, lived: set[str]) -> bool:
+    made_up = e.get("shared") or e["source"] in RETOLD or e["source"].startswith("generated")
+    return not made_up and key(e) not in lived
+
+
+def practice(pool: list[dict], rng: random.Random, lived: set[str] | None = None) -> list[dict]:
+    """What a night goes over. With `lived`, the keys of what earlier nights could draw on, that is
+    everything new and a different handful of older things each time; without it, everything."""
+    if lived is not None:
+        pool = _tonight(pool, rng, lived)
+    examples = pool + _more_of_the_rare(pool)
     rng.shuffle(examples)
     return examples
+
+
+def _tonight(pool: list[dict], rng: random.Random, lived: set[str]) -> list[dict]:
+    train = [e for e in pool if e["split"] == "train"]
+    held = [e for e in pool if e["split"] == "held"]
+    new = [e for e in train if _news(e, lived)]
+    old = [e for e in train if not _news(e, lived)]
+    older = rng.sample(old, min(len(old), max(len(new), NIGHT - len(new))))
+    return new + older + rng.sample(held, min(len(held), HELD))
 
 
 def _act(e: dict) -> str | None:

@@ -19,6 +19,7 @@ from src.engine import memory_store, user_db
 from src.landscapes import canopy, knows
 from src.landscapes.undergrowth.config import CAFE_NAME
 from src.landscapes.undergrowth.explore import converse
+from src.landscapes.undergrowth.sleep.registry import asleep
 from src.landscapes.undergrowth.store import Store
 from src.portals.core import synths
 from src.portals.core.chat_memory import remember_turn
@@ -239,6 +240,10 @@ async def run_explorer(
     target: str, message: str, asker: str, identity: str | None, channel
 ) -> None:
     """Answer as a local Ollama agent - a conversation, not a daily exploration."""
+    if asleep():
+        await voices.speak(target, "💤 *asleep* - try me again in half an hour or so.", channel)
+        return
+
     refusal = guard.check(target, channel.id, channel.id, from_agent=False)
     if refusal:
         click.secho(f"🛑 {target} skipped: {refusal}", fg="yellow")

@@ -25,7 +25,7 @@ os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import torch  # noqa: E402
 from accelerate import Accelerator  # noqa: E402
-from peft import LoraConfig, get_peft_model  # noqa: E402
+from peft import LoraConfig, PeftModel, get_peft_model  # noqa: E402
 from torch.utils.checkpoint import checkpoint  # noqa: E402
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig  # noqa: E402
 from transformers.integrations import sdpa_attention  # noqa: E402
@@ -82,7 +82,8 @@ def spread_shared_heads() -> None:
         sdpa_attention.use_gqa_in_sdpa = lambda *_, **__: False
 
 
-def load_model(cfg: dict):
+def load_model(cfg: dict, start: Path | None = None):
+    """The base with a new LoRA on it, or with the one to go on from."""
     spread_shared_heads()
     quant = BitsAndBytesConfig(
         load_in_4bit=True,
@@ -95,18 +96,28 @@ def load_model(cfg: dict):
     )
     model.config.use_cache = False
     ready_to_train(model)
-    lora = LoraConfig(
-        r=cfg["rank"],
-        lora_alpha=cfg["alpha"],
-        lora_dropout=cfg["dropout"],
-        target_modules=list(cfg["targets"]),
-        task_type="CAUSAL_LM",
-    )
-    model = get_peft_model(model, lora)
+    if start:
+        model = PeftModel.from_pretrained(model, str(start), is_trainable=True)
+    else:
+        lora = LoraConfig(
+            r=cfg["rank"],
+            lora_alpha=cfg["alpha"],
+            lora_dropout=cfg["dropout"],
+            target_modules=list(cfg["targets"]),
+            task_type="CAUSAL_LM",
+        )
+        model = get_peft_model(model, lora)
     for p in model.parameters():
         if p.requires_grad:
             p.data = p.data.float()
     return model
+
+
+@torch.no_grad()
+def blend(params: list[torch.Tensor], before: list[torch.Tensor], share: float) -> None:
+    """Soup: each weight moves only `share` of the way the night took it."""
+    for p, old in zip(params, before, strict=True):
+        p.copy_(torch.lerp(old.to(p.device), p, share))
 
 
 def slice_loss(head, hidden: torch.Tensor, wanted: torch.Tensor) -> torch.Tensor:
@@ -144,6 +155,7 @@ def arguments() -> argparse.Namespace:
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--base", type=json.loads, required=True, help="BaseModel as JSON")
+    ap.add_argument("--start", type=Path, help="an earlier night's adapter to go on from")
     ap.add_argument("--steps", type=int, help="optimizer steps; a full night if not given")
     ap.add_argument("--accumulate", type=int, default=4)
     ap.add_argument("--lr", type=float, default=2e-5)
@@ -254,18 +266,23 @@ def main() -> None:
     train, held, skipped = load_rows(args.data, tok, args.base["max_tokens"], args.base["bos"])
     print(f"{len(train)} train, {len(held)} held, {skipped} too long", flush=True)
 
-    args.steps = args.steps or night_steps(len(train), args.accumulate)
+    once = math.ceil(len(train) / args.accumulate)
+    args.steps = args.steps or (once if args.start else night_steps(len(train), args.accumulate))
 
-    trainer = Trainer(args, load_model(args.base))
+    trainer = Trainer(args, load_model(args.base, args.start))
+    earlier = [p.detach().cpu().clone() for p in trainer.params] if args.start else []
     trainer.try_heaviest(train)
     before = held_loss(trainer.model, held)
     trainer.run(train)
     seconds = round(time.time() - trainer.start)
+    if args.start:
+        blend(trainer.params, earlier, args.base["blend"])
     after = held_loss(trainer.model, held)
 
     args.out.mkdir(parents=True, exist_ok=True)
     trainer.acc.unwrap_model(trainer.model).save_pretrained(args.out)
     report = {
+        "start": str(args.start) if args.start else None,
         "steps": trainer.step,
         "seconds": seconds,
         "examples": len(train),

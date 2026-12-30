@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,7 +11,13 @@ from tempfile import TemporaryDirectory
 import ollama
 
 from src.landscapes.undergrowth.sleep import registry
-from src.landscapes.undergrowth.sleep.base import CONVERTER, KEEP_NIGHTS, TRAIN_PYTHON, BaseModel
+from src.landscapes.undergrowth.sleep.base import (
+    CONVERTER,
+    KEEP_NIGHTS,
+    SLEEP_DIR,
+    TRAIN_PYTHON,
+    BaseModel,
+)
 
 
 def _create(tag: str, modelfile: str) -> None:
@@ -130,4 +137,13 @@ def prune(agent_id: str, keep: int = KEEP_NIGHTS) -> list[str]:
     old = [t for _, t in nights[keep:] if t != in_use]
     for tag in old:
         ollama.delete(tag)
+        _drop_weights(agent_id, tag)
     return old
+
+
+def _drop_weights(agent_id: str, tag: str) -> None:
+    """The weights of a night that is no longer kept. Its examples and scores stay."""
+    base, night = re.fullmatch(r".+?:(.+)-(\d{4}-\d{2}-\d{2}(?:-\d+)?)", tag).groups()
+    folder = SLEEP_DIR / agent_id / f"{night}-{base}"
+    shutil.rmtree(folder / "adapter", ignore_errors=True)
+    (folder / "adapter.gguf").unlink(missing_ok=True)

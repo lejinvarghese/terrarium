@@ -46,7 +46,7 @@ def test_the_latest_night_is_used_unless_it_does_harm(
     monkeypatch.setattr(run.registry, "attach", lambda *a: done.append(a[2]))
     monkeypatch.setattr(run.registry, "detach", lambda *a: done.append("plain"))
     monkeypatch.setattr(run.registry, "set_plain", lambda *a: None)
-    run.night("A005", BASES[DEFAULT_BASE], None, 1, True, True)
+    run.night("A005", BASES[DEFAULT_BASE], None, 1, True, True, False)
     assert done == then
 
 

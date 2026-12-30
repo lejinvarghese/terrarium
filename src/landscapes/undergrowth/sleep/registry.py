@@ -5,12 +5,35 @@ base, runs on the landscape's plain model.
 """
 
 import json
+import os
+from contextlib import contextmanager
 from pathlib import Path
 
 from src.landscapes.undergrowth.config import MODEL_NAME
 from src.landscapes.undergrowth.sleep.base import BASES, DEFAULT_BASE, SLEEP_DIR
 
 REGISTRY = SLEEP_DIR / "registry.json"
+ASLEEP = SLEEP_DIR / "asleep"  # there while a LoRA trains, with the id of the process
+
+
+@contextmanager
+def sleeping(path: Path = ASLEEP):
+    """While a synth trains, the GPU is taken and none of them can answer."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(str(os.getpid()))
+    try:
+        yield
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def asleep(path: Path = ASLEEP) -> bool:
+    """Whether a LoRA is training now. A note left behind by a run that died does not count."""
+    try:
+        os.kill(int(path.read_text()), 0)
+    except (OSError, ValueError):
+        return False
+    return True
 
 
 def load(path: Path = REGISTRY) -> dict:
