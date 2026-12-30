@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -13,9 +14,10 @@ import ollama
 from src.landscapes.undergrowth.sleep import registry
 from src.landscapes.undergrowth.sleep.base import (
     CONVERTER,
+    CONVERTER_COMMIT,
+    CONVERTER_FROM,
     KEEP_NIGHTS,
     SLEEP_DIR,
-    TRAIN_PYTHON,
     BaseModel,
 )
 
@@ -38,8 +40,8 @@ def installed() -> set[str]:
 FETCH = "import sys; from huggingface_hub import hf_hub_download as get; print(get(*sys.argv[1:]))"
 
 
-def _run_in_training_env(*args: str) -> str:
-    done = subprocess.run([str(TRAIN_PYTHON), *args], capture_output=True, text=True)
+def _run_python(*args: str) -> str:
+    done = subprocess.run([sys.executable, *args], capture_output=True, text=True)
     if done.returncode:
         raise RuntimeError(f"{args[0]}: {done.stderr.strip()[-400:]}")
     return done.stdout.strip()
@@ -49,14 +51,28 @@ def ensure_weights(base: BaseModel) -> None:
     """The language half of the training weights, cut out once."""
     if base.slim and not Path(base.weights).exists():
         script = str(Path(__file__).with_name("slim.py"))
-        _run_in_training_env(script, base.hf, *base.slim, base.weights)
+        _run_python(script, base.hf, *base.slim, base.weights)
+
+
+def ensure_converter() -> None:
+    """llama.cpp's script that turns an adapter into a file Ollama reads, fetched once."""
+    if CONVERTER.exists():
+        return
+    folder = CONVERTER.parent
+    folder.mkdir(parents=True, exist_ok=True)
+    for args in (
+        ["init", "-q"],
+        ["fetch", "-q", "--depth", "1", CONVERTER_FROM, CONVERTER_COMMIT],
+        ["checkout", "-q", "FETCH_HEAD"],
+    ):
+        subprocess.run(["git", "-C", str(folder), *args], check=True)
 
 
 def _modelfile(base: BaseModel) -> str:
     """The base's own Modelfile, less what a synth has no use for."""
     if base.ollama.endswith(".gguf"):
         repo, file = base.ollama.rsplit("/", 1)
-        found = _run_in_training_env("-c", FETCH, repo, file)
+        found = _run_python("-c", FETCH, repo, file)
         return f"FROM {found}\nTEMPLATE {{{{ .Prompt }}}}\nRENDERER {base.speaks}\nPARSER {base.speaks}\n"
     source = re.split(r"^LICENSE ", ollama.show(base.ollama).modelfile, maxsplit=1, flags=re.M)[0]
     weights = re.findall(r"^FROM .+$", source, re.M)[0]
@@ -115,7 +131,7 @@ def register(agent_id: str, base: BaseModel, night: str, adapter: Path) -> str:
         gguf = Path(tmp) / "adapter.gguf"
         (Path(tmp) / "soft").mkdir()
         soft = _softened(adapter, base.strength, Path(tmp) / "soft")
-        cmd = [str(TRAIN_PYTHON), str(CONVERTER), str(soft), "--outfile", str(gguf)]
+        cmd = [sys.executable, str(CONVERTER), str(soft), "--outfile", str(gguf)]
         if base.slim:
             cmd += ["--base", base.weights]
         done = subprocess.run(

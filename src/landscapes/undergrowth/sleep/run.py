@@ -8,6 +8,7 @@ import json
 import os
 import random
 import subprocess
+import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -20,7 +21,6 @@ from src.landscapes.undergrowth.sleep.base import (
     BASES,
     DEFAULT_BASE,
     SLEEP_DIR,
-    TRAIN_PYTHON,
     BaseModel,
 )
 from src.landscapes.undergrowth.sleep.dataset import describe, gather, is_new, key, practice
@@ -37,7 +37,7 @@ def _train(
     base: BaseModel, folder, steps: int | None, minutes: float, offload: bool, start: Path | None
 ) -> dict:
     trainer = SLEEP_DIR.parents[1] / "src/landscapes/undergrowth/sleep/train.py"
-    cmd = [str(TRAIN_PYTHON), str(trainer), "--data", str(folder / "rendered.jsonl")]
+    cmd = [sys.executable, str(trainer), "--data", str(folder / "rendered.jsonl")]
     cmd += ["--out", str(folder / "adapter"), "--base", json.dumps(base.as_dict())]
     cmd += ["--minutes", str(minutes), *(["--steps", str(steps)] if steps else [])]
     if offload:
@@ -205,6 +205,7 @@ def night(
     today, folder = _new_folder(agent_id, base)
     serve.ensure_base(base)
     serve.ensure_weights(base)
+    serve.ensure_converter()
     start = None if scratch else _start(agent_id, base)
     _gather(agent_id, base, folder, start)
     report = _train(base, folder, steps, minutes, offload, start)

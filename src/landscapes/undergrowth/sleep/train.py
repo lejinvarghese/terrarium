@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """QLoRA on one small GPU, over two streams: turns, where only the synth's own part is
-scored, and memories, where every token is. Runs in .venv-sleep, apart from the rest of the project.
+scored, and memories, where every token is. Runs in a process of its own,
+so its memory is all given back.
 
 The base stays on the GPU in 4-bit. Checkpointed activations wait in CPU memory
 (--offload), and the vocabulary projection, the largest single tensor in a step,

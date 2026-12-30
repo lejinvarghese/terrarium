@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "terrarium"
 version = "0.1.0"
 description = "Terrarium utilities MCP server"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "fastmcp>=2.2.0",
     "runware>=0.4.30",
@@ -52,6 +52,27 @@ dev = [
 dev = [
     "pytest>=9.0.2",
 ]
+# The synths' nightly training (src/landscapes/undergrowth/sleep)
+sleep = [
+    "torch>=2.7.1,<2.8",
+    "transformers>=5.27",
+    "accelerate>=1.16",
+    "peft>=0.22",
+    "bitsandbytes>=0.51",
+    "safetensors>=0.8",
+    "sentencepiece>=0.2.3",
+]
+
+[tool.uv]
+default-groups = ["dev", "sleep"]
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu126", marker = "sys_platform == 'linux'" }]
 
 [tool.black]
 line-length = 100

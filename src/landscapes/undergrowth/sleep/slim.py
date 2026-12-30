@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The language half of a model that also sees, as a model of its own.
 
-Runs in .venv-sleep. Leaves out the vision weights so they take no memory in training,
+Runs in a process of its own. Leaves out the vision weights so they take no memory in training,
 and so the trained adapter names the layers a plain text model has.
 """
 

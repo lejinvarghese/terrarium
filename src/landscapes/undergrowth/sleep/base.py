@@ -2,7 +2,7 @@
 
 Datasets are stored as plain messages, so moving to another base means adding a
 profile here and rebuilding the LoRAs; nothing upstream changes. Kept free of
-project imports because the trainer runs in its own environment.
+project imports, which the trainer has no use for.
 """
 
 from dataclasses import asdict, dataclass
@@ -10,8 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 SLEEP_DIR = ROOT / "data" / "sleep"
-TRAIN_PYTHON = ROOT / ".venv-sleep" / "bin" / "python"
 CONVERTER = SLEEP_DIR / "llama.cpp" / "convert_lora_to_gguf.py"
+CONVERTER_FROM = "https://github.com/ggml-org/llama.cpp"
+CONVERTER_COMMIT = "96585a55b40f7262bffabb0093e13ed3de24f4e7"
 KEEP_NIGHTS = 7
 ATTENTION = ("q_proj", "k_proj", "v_proj", "o_proj")
 MLP = ("gate_proj", "up_proj", "down_proj")
