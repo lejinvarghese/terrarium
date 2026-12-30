@@ -8,7 +8,7 @@ import json
 import os
 import random
 import subprocess
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import click
@@ -29,7 +29,8 @@ from src.landscapes.undergrowth.sleep.quiz import quiz, side_by_side
 from src.landscapes.undergrowth.sleep.rehearse import rehearse
 from src.landscapes.undergrowth.sleep.render import render_file
 
-PLAIN_DAYS = 7  # the plain base does not change, so its scores are used again this long
+PLAIN_DAYS = 30  # the plain base does not change, so its scores are used again this long
+QUIZ_DAYS = 6  # between two quizzes
 
 
 def _train(
@@ -96,21 +97,12 @@ def _gather(agent_id: str, base: BaseModel, folder, start: Path | None) -> None:
     render_file(base, examples, folder / "rendered.jsonl")
 
 
-def _previous(agent_id: str, base: BaseModel) -> str | None:
-    """The LoRA the synth runs on now, if it is of the same base."""
-    now = registry.load().get(agent_id, {})
-    return now["tag"] if now.get("base") == base.key else None
-
-
-def _scores(agent_id: str, base: BaseModel, tag: str, plain: dict | None) -> dict:
-    """The new LoRA, the last one and the plain base, all on the same tests."""
-    cases, last = scenarios(agent_id), _previous(agent_id, base)
-    models = {"lora": tag}
-    if not plain:
-        models["plain"] = base.tag
-    if last and last != tag:
-        models["last"] = last
-    results = {"plain": plain} if plain else {}
+def _scores(agent_id: str, base: BaseModel, tag: str) -> dict:
+    """The new LoRA on tonight's tests, beside what the plain base and the last LoRA got on them."""
+    known = {"plain": _plain_before(agent_id, base), "last": _last_before(agent_id, base, tag)}
+    results = {k: v for k, v in known.items() if v}
+    models = {"lora": tag} if "plain" in results else {"lora": tag, "plain": base.tag}
+    cases = scenarios(agent_id)
     for k, model in models.items():
         day = rehearse(agent_id, model)
         results[k] = {**evaluate(model, cases), "rehearsal": day, "tests": asked(agent_id)}
@@ -120,35 +112,45 @@ def _scores(agent_id: str, base: BaseModel, tag: str, plain: dict | None) -> dic
 def _test(agent_id: str, base: BaseModel, tag: str, folder) -> tuple[list[str], list[str]]:
     """What the new model does clearly worse than the plain base or the last LoRA, and what
     the last LoRA does clearly worse than the plain base."""
-    known = _plain_before(agent_id, base)
-    results = _scores(agent_id, base, tag, known and known["eval"])
+    results = _scores(agent_id, base, tag)
     for k, result in results.items():
         _say(k, _brief(result))
     (folder / "eval.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
-    knows = _quiz(agent_id, base, tag, folder, known)
-    if not known:
-        _keep_plain(folder, results["plain"])
+    if not _plain_before(agent_id, base):
+        scored = {"day": date.today().isoformat(), "eval": results["plain"]}
+        (folder / "scored.json").write_text(json.dumps(scored))
+    knows = _quiz(agent_id, base, tag, folder) if _quiz_is_due(agent_id, base) else {}
     new = results["lora"]
     worse = sorted({w for k in results if k != "lora" for w in harm(new, results[k])})
     _remember(agent_id, tag, {k: _numbers(r) for k, r in results.items()}, knows, worse)
     return worse, harm(results["last"], results["plain"]) if "last" in results else []
 
 
-def _keep_plain(folder: Path, result: dict) -> None:
-    """The plain base's scores, for the rest of the week."""
-    answers = json.loads((folder / "quiz.json").read_text())["plain"]
-    scored = {"day": date.today().isoformat(), "eval": result, "quiz": answers}
-    (folder / "scored.json").write_text(json.dumps(scored))
-
-
 def _plain_before(agent_id: str, base: BaseModel) -> dict | None:
-    """The plain base's scores from this week, if the tests are still the same."""
+    """The plain base's scores from this month, if the tests are still the same."""
     oldest = (date.today() - timedelta(days=PLAIN_DAYS)).isoformat()
     for scored in sorted((SLEEP_DIR / agent_id).glob(f"*-{base.key}/scored.json"), reverse=True):
         known = json.loads(scored.read_text())
         if known["day"] >= oldest and known["eval"]["tests"] == asked(agent_id):
-            return known
+            return known["eval"]
     return None
+
+
+def _last_before(agent_id: str, base: BaseModel, tag: str) -> dict | None:
+    """What the LoRA in use scored on its own night, if the tests are still the same."""
+    now = registry.load().get(agent_id, {})
+    scores = SLEEP_DIR / agent_id / f"{now.get('night')}-{base.key}" / "eval.json"
+    if now.get("base") != base.key or now.get("tag") == tag or not scores.exists():
+        return None
+    known = json.loads(scores.read_text()).get("lora", {})
+    return known if known.get("tests") == asked(agent_id) else None
+
+
+def _quiz_is_due(agent_id: str, base: BaseModel) -> bool:
+    """Once a week: it follows what a synth remembers over months and decides nothing."""
+    taken = (SLEEP_DIR / agent_id).glob(f"*-{base.key}/quiz.json")
+    latest = max((datetime.fromtimestamp(q.stat().st_mtime) for q in taken), default=datetime.min)
+    return datetime.now() - latest > timedelta(days=QUIZ_DAYS)
 
 
 def _numbers(result: dict) -> dict:
@@ -163,10 +165,9 @@ def _remember(agent_id: str, tag: str, scores: dict, known: dict, worse: list[st
         fh.write(json.dumps(line) + "\n")
 
 
-def _quiz(agent_id: str, base: BaseModel, tag: str, folder, known: dict | None) -> dict:
+def _quiz(agent_id: str, base: BaseModel, tag: str, folder) -> dict:
     """What the synth knows of its world, from memory and with the facts in front of it."""
-    plain = known["quiz"] if known else quiz(agent_id, base.tag)
-    tuned = quiz(agent_id, tag)
+    plain, tuned = quiz(agent_id, base.tag), quiz(agent_id, tag)
     (folder / "quiz.md").write_text(side_by_side(plain, tuned))
     (folder / "quiz.json").write_text(
         json.dumps({"plain": plain, "lora": tuned}, indent=2, ensure_ascii=False)

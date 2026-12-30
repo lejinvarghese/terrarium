@@ -46,9 +46,9 @@ def test_synths_are_asleep_only_while_one_trains(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("days", "tests", "found"), [(1, asked("A005"), 1), (9, asked("A005"), 0), (1, {}, 0)]
+    ("days", "tests", "found"), [(1, asked("A005"), 1), (31, asked("A005"), 0), (1, {}, 0)]
 )
-def test_plain_scores_are_used_for_a_week_while_the_tests_are_the_same(
+def test_plain_scores_are_used_for_a_month_while_the_tests_are_the_same(
     monkeypatch, tmp_path, days, tests, found
 ):
     monkeypatch.setattr(run, "SLEEP_DIR", tmp_path)
@@ -81,12 +81,36 @@ def test_a_dropped_night_keeps_its_scores(monkeypatch, tmp_path):
     assert os.listdir(folder) == ["eval.json"]
 
 
-@pytest.mark.parametrize(("plain", "tested"), [(None, 3), ({"score": 0.7}, 2)])
-def test_the_new_and_the_last_lora_are_tested_every_night(monkeypatch, plain, tested):
-    asked = []
+def test_only_the_new_lora_is_tested_once_the_others_have_scores(monkeypatch, tmp_path):
+    base = BASES[DEFAULT_BASE]
+    monkeypatch.setattr(run, "SLEEP_DIR", tmp_path)
     monkeypatch.setattr(run, "scenarios", lambda a: [])
-    monkeypatch.setattr(run, "_previous", lambda *a: "old")
-    monkeypatch.setattr(run, "evaluate", lambda m, c: asked.append(m) or {"score": 0.7})
-    monkeypatch.setattr(run, "rehearse", lambda *a: {})
-    assert set(run._scores("A005", BASES[DEFAULT_BASE], "new", plain)) == {"plain", "lora", "last"}
-    assert len(asked) == tested and {"new", "old"} <= set(asked)
+    tested = []
+    monkeypatch.setattr(run, "rehearse", lambda a, model: tested.append(model) or {})
+    monkeypatch.setattr(run, "evaluate", lambda model, cases: {"model": model})
+    entry = {"A005": {"night": "2026-12-29", "tag": "old", "base": DEFAULT_BASE}}
+    monkeypatch.setattr(run.registry, "load", lambda: entry)
+    assert set(run._scores("A005", base, "new")) == {"lora", "plain"}
+    assert tested == ["new", base.tag]
+
+    folder = tmp_path / "A005" / f"2026-12-29-{DEFAULT_BASE}"
+    folder.mkdir(parents=True)
+    same = {"tests": asked("A005")}
+    day = datetime.now().date().isoformat()
+    (folder / "scored.json").write_text(json.dumps({"day": day, "eval": same}))
+    (folder / "eval.json").write_text(json.dumps({"lora": {**same, "model": "old"}}))
+    tested.clear()
+    results = run._scores("A005", base, "new")
+    assert tested == ["new"] and results["last"]["model"] == "old" and "plain" in results
+
+
+@pytest.mark.parametrize(("days", "due"), [(None, True), (2, False), (7, True)])
+def test_the_quiz_is_held_once_a_week(monkeypatch, tmp_path, days, due):
+    monkeypatch.setattr(run, "SLEEP_DIR", tmp_path)
+    if days is not None:
+        taken = tmp_path / "A005" / f"2026-12-29-{DEFAULT_BASE}" / "quiz.json"
+        taken.parent.mkdir(parents=True)
+        taken.write_text("{}")
+        then = (datetime.now() - timedelta(days=days)).timestamp()
+        os.utime(taken, (then, then))
+    assert run._quiz_is_due("A005", BASES[DEFAULT_BASE]) is due

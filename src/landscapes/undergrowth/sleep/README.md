@@ -21,7 +21,7 @@ PYTHONPATH=. .venv/bin/python -m src.landscapes.undergrowth.sleep.run --agent A0
 | Step     | File          | What it does                                                                                                                                                                     |
 | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Gather   | `dataset.py`  | Rebuilds each turn from a snapshot of the store: explorations, chats, bar talk, good tool calls by the other synths, and generated walks. The live database is only read.        |
-| Clean    | `clean.py`    | Turns calls typed as prose into calls, recipients into plain ids, and drops failures, guessed links, repeats and promises to act.                                                |
+| Clean    | `clean.py`    | Turns calls typed as prose into calls, recipients into plain names, and drops failures, guessed links, repeats and promises to act.                                              |
 | Render   | `render.py`   | Has Ollama render every example, so training text is exactly what the model sees at run time.                                                                                    |
 | Train    | `train.py`    | QLoRA with Accelerate and PEFT in `.venv-sleep`, holding the GPU lock.                                                                                                           |
 | Register | `serve.py`    | Converts the adapter to GGUF and adds it to Ollama as `synth-<id>:<base>-<date>`. Keeps the last seven nights.                                                                   |
@@ -44,7 +44,9 @@ times, to make about 600 examples. Every later night goes on from the LoRA it ru
 that is new and a different handful of older things (`NIGHT` in `dataset.py`), and the result is
 mixed half and half with where it began (`blend` in `base.py`). `--scratch` starts over.
 
-The plain base is tested once a week, each new LoRA and the one before it every night. While a LoRA
+Each night only the new LoRA is tested. It is compared with the scores the LoRA before it got on its
+own night, and with the plain base's, which are taken again once a month or when the brief or the
+tools change. The quiz decides nothing and is held once a week. While a LoRA
 trains, the synths answer on Discord that they are asleep. Every night's scores are added to `data/sleep/<agent>/history.jsonl`, for
 both the LoRA and the plain base, so progress can be followed over months.
 

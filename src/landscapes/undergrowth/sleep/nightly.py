@@ -21,7 +21,7 @@ from src.landscapes.undergrowth.sleep.base import BASES, DEFAULT_BASE, ROOT, SLE
 from src.landscapes.undergrowth.sleep.run import _start
 
 TRAIN_MINUTES = 25  # going on from an earlier night
-WHOLE_NIGHT = timedelta(minutes=60)  # one synth with its tests
+WHOLE_NIGHT = timedelta(minutes=45)  # one synth with its tests
 FIRST_TRAIN_MINUTES = 100  # everything a synth ever lived, once
 FIRST_NIGHT = timedelta(minutes=165)
 LOG = "night.log"
@@ -35,7 +35,7 @@ def morning_after(now: datetime, until: str) -> datetime:
 
 def last_slept(agent_id: str) -> str:
     """When a synth last finished a night, tests and all; empty if it never has."""
-    done = (SLEEP_DIR / agent_id).glob(f"*-{DEFAULT_BASE}/quiz.json")
+    done = (SLEEP_DIR / agent_id).glob(f"*-{DEFAULT_BASE}/eval.json")
     return max((datetime.fromtimestamp(f.stat().st_mtime).isoformat() for f in done), default="")
 
 
