@@ -23,7 +23,7 @@ from src.landscapes.undergrowth.sleep.base import (
     TRAIN_PYTHON,
     BaseModel,
 )
-from src.landscapes.undergrowth.sleep.dataset import describe, gather, key, practice
+from src.landscapes.undergrowth.sleep.dataset import describe, gather, is_new, key, practice
 from src.landscapes.undergrowth.sleep.evaluate import HARD, evaluate, harm, scenarios
 from src.landscapes.undergrowth.sleep.quiz import quiz, side_by_side
 from src.landscapes.undergrowth.sleep.rehearse import rehearse
@@ -88,7 +88,7 @@ def _gather(agent_id: str, base: BaseModel, folder, start: Path | None) -> None:
     lived = _lived(start) if start else None
     examples = practice(pool, random.Random(folder.name), lived)
     if start:
-        news = {key(e) for e in examples} - lived
+        news = {key(e) for e in examples if e["split"] == "train" and is_new(e, lived)}
         _say("goes on", f"from {start.name}, with {len(news)} new things to learn")
     with (folder / "examples.jsonl").open("w") as fh:
         fh.writelines(json.dumps(e, ensure_ascii=False) + "\n" for e in examples)

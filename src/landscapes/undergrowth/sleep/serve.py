@@ -109,20 +109,22 @@ def _softened(adapter: Path, strength: float, into: Path) -> Path:
 
 
 def register(agent_id: str, base: BaseModel, night: str, adapter: Path) -> str:
-    """Convert an adapter, at the strength synths wake with, and register it on top of the base."""
-    gguf = adapter.parent / "adapter.gguf"
-    with TemporaryDirectory() as tmp:
-        soft = _softened(adapter, base.strength, Path(tmp))
+    """Convert an adapter, at the strength synths wake with, and register it on top of the base.
+    Ollama keeps its own copy, so the converted file is not left behind."""
+    with TemporaryDirectory(dir=adapter.parent) as tmp:
+        gguf = Path(tmp) / "adapter.gguf"
+        (Path(tmp) / "soft").mkdir()
+        soft = _softened(adapter, base.strength, Path(tmp) / "soft")
         cmd = [str(TRAIN_PYTHON), str(CONVERTER), str(soft), "--outfile", str(gguf)]
         if base.slim:
             cmd += ["--base", base.weights]
         done = subprocess.run(
             cmd, capture_output=True, text=True, env={**os.environ, "HF_HUB_OFFLINE": "1"}
         )
-    if done.returncode:
-        raise RuntimeError(f"adapter conversion: {done.stderr.strip()[-400:]}")
-    tag = tag_for(agent_id, base, night)
-    _create(tag, f"FROM {ensure_base(base)}\nADAPTER {gguf}\n")
+        if done.returncode:
+            raise RuntimeError(f"adapter conversion: {done.stderr.strip()[-400:]}")
+        tag = tag_for(agent_id, base, night)
+        _create(tag, f"FROM {ensure_base(base)}\nADAPTER {gguf}\n")
     return tag
 
 

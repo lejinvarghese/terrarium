@@ -446,7 +446,7 @@ def key(e: dict) -> str:
     return e.get("text") or f"{e['synth']}{e['group']}"
 
 
-def _news(e: dict, lived: set[str]) -> bool:
+def is_new(e: dict, lived: set[str]) -> bool:
     made_up = e.get("shared") or e["source"] in RETOLD or e["source"].startswith("generated")
     return not made_up and key(e) not in lived
 
@@ -464,8 +464,8 @@ def practice(pool: list[dict], rng: random.Random, lived: set[str] | None = None
 def _tonight(pool: list[dict], rng: random.Random, lived: set[str]) -> list[dict]:
     train = [e for e in pool if e["split"] == "train"]
     held = [e for e in pool if e["split"] == "held"]
-    new = [e for e in train if _news(e, lived)]
-    old = [e for e in train if not _news(e, lived)]
+    new = [e for e in train if is_new(e, lived)]
+    old = [e for e in train if not is_new(e, lived)]
     older = rng.sample(old, min(len(old), max(len(new), NIGHT - len(new))))
     return new + older + rng.sample(held, min(len(held), HELD))
 
