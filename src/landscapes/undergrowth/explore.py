@@ -115,7 +115,7 @@ def _as_message_dict(msg) -> dict:
     return d
 
 
-CONVERSE_TOOLS = ("web_search", "web_fetch", "note_to_self")
+CONVERSE_TOOLS = ("web_search", "web_fetch", "fetch_memory", "note_to_self")
 SHARE_FOR = {"channel": "discord", "telegram": "telegram"}  # delivery layer -> share tool
 CHAT_MEMORY_TURNS = 6
 

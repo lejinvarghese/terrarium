@@ -377,6 +377,24 @@ TOOL_SCHEMAS = [
     {
         "type": "function",
         "function": {
+            "name": "fetch_memory",
+            "description": (
+                "Look up something from your own past: your journal, earlier explorations and "
+                "conversations, the cafe, notes you sent or got. Use it whenever you are asked "
+                "about, or want to build on, something that is not in front of you now."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "about": {"type": "string", "description": "a few words on what to remember"}
+                },
+                "required": ["about"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "note_to_self",
             "description": (
                 "Save something to look into during your next exploration. Call it when "
@@ -414,6 +432,8 @@ REPEATED = {
     "note_to_self": "You already saved that. Go on to something new.",
 }
 FIND_MAX_CHARS = 1200
+MEMORY_HITS = 4  # what a look into memory brings back
+MEMORY_CHARS = 600  # of each
 
 
 def _offered_to(agent_id: str, schema: dict) -> dict:
@@ -467,6 +487,7 @@ class Toolbox:
             "web_fetch": lambda a: web_fetch(a.get("url", "")),
             "read_message": lambda a: self._read_message(),
             "write_message": lambda a: self._write_message(a.get("to", ""), a.get("content", "")),
+            "fetch_memory": lambda a: self._fetch_memory(a.get("about", "")),
             "note_to_self": lambda a: self._note_to_self(a.get("topic", ""), a.get("why", "")),
             "share_to_discord": lambda a: self._share_to_discord(a.get("text", "")),
             "send_telegram_message": lambda a: self._send_telegram_message(
@@ -496,6 +517,20 @@ class Toolbox:
         seen = name in REPEATED and key in self.done
         self.done.add(key)
         return seen
+
+    def _fetch_memory(self, about: str) -> str:
+        """What this agent has lived that best matches a few words, newest first; with no words,
+        the latest of it. Only its own database, never another synth's."""
+        words = set(re.findall(r"\w{3,}", (about or "").lower()))
+        past = self.store.remembered(self.agent_id)
+        scored = [(sum(w in m["text"].lower() for w in words), m) for m in past]
+        hits = [m for score, m in scored if score and score == max(s for s, _ in scored)]
+        chosen = (hits if words else past)[:MEMORY_HITS]
+        if not chosen:
+            return "Nothing in your memory matches that." if words else "You have no memories yet."
+        return "\n".join(
+            f"[{m['day']} {m['kind']}] {by_name(m['text'])[:MEMORY_CHARS]}" for m in chosen
+        )
 
     def _read_message(self) -> str:
         msgs = self.store.read_messages(self.agent_id, mark_read=True)

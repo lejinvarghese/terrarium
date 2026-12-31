@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from src.landscapes.undergrowth import prompts, tools
+from src.landscapes.undergrowth import explore, prompts, tools
 from src.landscapes.undergrowth.agents import agent_registry
 from src.landscapes.undergrowth.config import MODEL_OPTIONS, REFLECTION_PROMPT
 from src.landscapes.undergrowth.explore import _build_kickoff, _build_system_prompt
@@ -190,3 +190,28 @@ def test_nothing_a_synth_reads_calls_anyone_by_id():
 
 def test_ids_in_a_text_become_names():
     assert tools.by_name("Aria (A002), A001 (Atlas) and A003") == "Aria, Atlas and Aris"
+
+
+def test_a_synth_can_look_up_its_own_past_and_nobody_elses(tmp_path):
+    store = Store(tmp_path / "t.db")
+    store.set_journal("A001", "2026-12-01", "Learned how octopus arms think on their own.")
+    store.set_journal("A001", "2026-12-02", "Read about sourdough starters.")
+    store.set_journal("A002", "2026-12-01", "Octopus secrets only Aria knows.")
+    store.write_message("A002", "Aria", "A001", "Try the octopus paper by Hanlon.")
+    box = Toolbox(store, "A001", "Atlas")
+    found = box.call("fetch_memory", {"about": "octopus arms"})
+    assert "octopus arms think" in found and "[2026-12-01 journal]" in found
+    assert "Aria knows" not in found and "sourdough" not in found
+    assert "Hanlon" in box.call("fetch_memory", {"about": "octopus paper"})
+    assert box.call("fetch_memory", {"about": "volcano"}) == "Nothing in your memory matches that."
+    latest = box.call("fetch_memory", {})
+    assert "Aria to Atlas: Try the octopus paper" in latest and "A00" not in latest
+    assert latest.index("sourdough") < latest.index("octopus arms")
+    store.close()
+
+
+def test_a_synth_with_no_past_is_told_so_and_conversations_may_look_back(tmp_path):
+    store = Store(tmp_path / "t.db")
+    assert Toolbox(store, "A001", "Atlas").call("fetch_memory", {}) == "You have no memories yet."
+    assert "fetch_memory" in names(Toolbox(store, "A001", "Atlas", allow=explore.CONVERSE_TOOLS))
+    store.close()

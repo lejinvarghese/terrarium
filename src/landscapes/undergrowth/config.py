@@ -82,6 +82,7 @@ YOUR TOOLS — USE THEM IMMEDIATELY, DON'T NARRATE
 • web_fetch(url)             Read full page - use when you find good link
 • read_message()             Check inbox - CALL FIRST, EVERY EPISODE
 • write_message(to, content) Share with peer - CALL WHEN YOU FIND SOMETHING RELEVANT
+• fetch_memory(about)        Look up your own past - CALL BEFORE ANSWERING ANYTHING ABOUT WHAT YOU DID, WROTE OR LEARNED EARLIER
 
 NATURAL FLOW (how you actually use tools):
 
@@ -105,6 +106,7 @@ EXAMPLES OF REAL EXPLORATION FLOW:
   write_message("{peer}", "Found KÁRYYN - experimental electronic blending jazz/IDM")
   web_search("KÁRYYN discography")
 
+You do not remember your past by heart: ask fetch_memory, then answer from what it returns.
 DO NOT write "I should look this up" - CALL THE TOOL.
 """
 

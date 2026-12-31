@@ -303,6 +303,42 @@ class Store:
         ).fetchall()
         return [dict(r) for r in rows]
 
+    def remembered(self, agent_id) -> list[dict]:
+        """Everything this agent could look back on, newest first: its journal, what it took away
+        from the cafe, its own exploration and chat summaries, and notes it sent or was sent."""
+        found = [
+            ("journal", r["day"], r["summary"])
+            for r in self.conn.execute("SELECT * FROM journal WHERE agent_id=?", (agent_id,))
+        ]
+        found += [
+            ("exploration", (r["day"] or r["started_at"] or "")[:10], r["summary"])
+            for r in self.conn.execute(
+                "SELECT * FROM episodes WHERE agent_id=? AND summary IS NOT NULL AND summary!=''",
+                (agent_id,),
+            )
+        ]
+        found += [
+            ("note", (r["ts"] or "")[:10], f"{r['from_name']} to {r['to_agent']}: {r['content']}")
+            for r in self.conn.execute(
+                "SELECT * FROM messages WHERE from_agent=? OR to_agent IN (?, 'all')",
+                (agent_id, agent_id),
+            )
+        ]
+        try:
+            found += [
+                ("cafe", r["day"], r["summary"])
+                for r in self.conn.execute(
+                    "SELECT * FROM cafe_memories WHERE agent_id=?", (agent_id,)
+                )
+            ]
+        except sqlite3.OperationalError:  # cafe has never run against this database
+            pass
+        found = [f for f in found if f[2]]
+        return [
+            {"kind": k, "day": d, "text": t}
+            for k, d, t in sorted(found, key=lambda f: f[1] or "", reverse=True)
+        ]
+
     # -- observation helpers ------------------------------------------------
     def recent_episodes(self, agent_id=None, limit=10) -> list[dict]:
         if agent_id:
