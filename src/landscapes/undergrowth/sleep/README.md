@@ -7,7 +7,7 @@ A synth's nightly training: its days become a LoRA, and it wakes on the result.
 uv sync
 uvx --from huggingface_hub hf download Qwen/Qwen2.5-3B-Instruct
 
-# every synth, one after another, until 05:30; this is what the schedule runs at 23:00
+# every synth, one after another, until 05:30; this is what the schedule runs on Saturday evenings
 PYTHONPATH=. .venv/bin/python -m src.landscapes.undergrowth.sleep.nightly
 
 # one synth's night; --no-wake trains and tests without attaching
