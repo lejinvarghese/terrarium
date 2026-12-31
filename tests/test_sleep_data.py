@@ -41,7 +41,7 @@ from src.landscapes.undergrowth.sleep.journey import CHUNK_CHARS, PRIVATE, piece
 from src.landscapes.undergrowth.sleep.quiz import questions
 from src.landscapes.undergrowth.sleep.render import render
 from src.landscapes.undergrowth.store import Store
-from src.landscapes.undergrowth.tools import REPEATED
+from src.landscapes.undergrowth.tools import REPEATED, Toolbox
 from src.landscapes.undergrowth.world import World
 
 NOTE = "HMAC keeps drone swarms honest about who is speaking, which felt like your territory."
@@ -344,3 +344,77 @@ def test_borrowed_and_retold_examples_are_not_news():
     old = [{**e, "shared": True} for e in _pool(50)]
     chosen = practice(old + _pool(1), random.Random(1), set())
     assert len(chosen) == 10 + OLDER_AT_LEAST and sum(not e.get("shared") for e in chosen) == 10
+
+
+def _lived_store(tmp_path):
+    store = Store(tmp_path / "p.db", tmp_path / "logs")
+    for day, text in (
+        ("2026-12-01", "Learned how octopus arms think on their own, a surprising discovery."),
+        ("2026-12-02", "Read about sourdough starters and their wild yeasts."),
+        ("2026-12-03", "Studied lighthouse lenses and the Fresnel design."),
+    ):
+        store.set_journal("A001", day, text)
+    return store
+
+
+def test_moments_for_looking_back_come_from_what_a_synth_lived(tmp_path):
+    from src.landscapes.undergrowth.practice import PRACTICE
+
+    store = _lived_store(tmp_path)
+    moments = PRACTICE["fetch_memory"](store, "A001")
+    assert len(moments) == 3 and len({m.call["about"] for m in moments}) == 3
+    assert all(m.call["about"] in m.ask for m in moments)
+    assert all(Toolbox(store, "A001", "Atlas").call("fetch_memory", m.call) for m in moments)
+    assert not any(
+        "Nothing" in Toolbox(store, "A001", "Atlas").call("fetch_memory", m.call) for m in moments
+    )
+    store.close()
+
+
+def test_every_tool_that_makes_moments_is_practised_and_tested_with_no_list_to_edit(
+    tmp_path, monkeypatch
+):
+    from src.landscapes.undergrowth import practice, tools
+    from src.landscapes.undergrowth.practice import Moment
+
+    sky = {
+        "type": "function",
+        "function": {
+            "name": "check_weather",
+            "description": "Look at the sky.",
+            "parameters": {"type": "object", "properties": {"where": {"type": "string"}}},
+        },
+    }
+    monkeypatch.setattr(tools, "TOOL_SCHEMAS", [*tools.TOOL_SCHEMAS, sky])
+    monkeypatch.setitem(
+        practice.PRACTICE,
+        "check_weather",
+        lambda store, agent: [
+            Moment(f"sky{i}", f"What is it like out, number {i}?", {"where": "here"})
+            for i in range(5)
+        ],
+    )
+    store = _lived_store(tmp_path)
+    b = Builder(store, "A001", random.Random(0))
+    b.practised()
+    made = Counter(e["source"] for e in b.examples)
+    assert made["practice:check_weather"] == 5 and made["practice:fetch_memory"] == 3
+    weather = next(e for e in b.examples if e["source"] == "practice:check_weather")
+    assert "check_weather(where)" in weather["messages"][0]["content"]
+    assert _act(weather) == "check_weather"
+    store.close()
+
+
+def test_calls_borrowed_from_the_others_cover_any_tool_they_have_used(tmp_path, monkeypatch):
+    from src.landscapes.undergrowth.sleep import dataset
+
+    def lived(store, agent, rng):
+        return [
+            {"source": "call:check_weather", "group": f"ep{i}", "messages": [1, 2, 3, 4]}
+            for i in range(30)
+        ]
+
+    monkeypatch.setattr(dataset, "_explored_by", lived)
+    monkeypatch.setattr(dataset, "slips", lambda store, agent: [])
+    shared = dataset.shared_calls(None, "A001", random.Random(0))
+    assert len(shared) == dataset.SHARED_CALLS and all(e["shared"] for e in shared)

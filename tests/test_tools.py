@@ -215,3 +215,38 @@ def test_a_synth_with_no_past_is_told_so_and_conversations_may_look_back(tmp_pat
     assert Toolbox(store, "A001", "Atlas").call("fetch_memory", {}) == "You have no memories yet."
     assert "fetch_memory" in names(Toolbox(store, "A001", "Atlas", allow=explore.CONVERSE_TOOLS))
     store.close()
+
+
+NEW_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "check_weather",
+        "description": "Look at the sky outside. Use when you wonder about the weather.",
+        "parameters": {"type": "object", "properties": {"where": {"type": "string"}}},
+    },
+}
+
+
+def test_a_new_tool_is_in_every_prompt_that_offers_it_without_editing_a_prompt(monkeypatch):
+    cfg = agent_registry.get_config("A001")
+    monkeypatch.setattr(tools, "TOOL_SCHEMAS", [*tools.TOOL_SCHEMAS, NEW_TOOL])
+    for task in (prompts.EXPLORE, prompts.WANDER):
+        assert "check_weather(where)  Look at the sky" in prompts.compose(cfg, task=task)
+    chat = prompts.compose(cfg, task=prompts.CHAT)
+    assert "check_weather" not in chat  # a conversation offers only what it allows
+    assert "check_weather(where)" in prompts.compose(cfg, task=prompts.CHAT, tools=[NEW_TOOL])
+
+
+def test_every_tool_a_context_offers_is_in_its_prompt():
+    cfg = agent_registry.get_config("A001")
+    for task, allow in ((prompts.EXPLORE, None), (prompts.CHAT, tools.CONVERSE_TOOLS)):
+        offered = Toolbox(None, "A001", "Atlas", allow=allow, share=None).schemas
+        prompt = prompts.compose(cfg, task=task)
+        assert all(f"• {s['function']['name']}(" in prompt for s in offered)
+    assert "• fetch_memory(" in prompts.compose(cfg, task=prompts.CHAT)
+
+
+def test_the_brief_for_a_walk_lists_the_tools_of_a_walk():
+    cfg = agent_registry.get_config("A001")
+    walk_tool = {**NEW_TOOL, "function": {**NEW_TOOL["function"], "name": "visit"}}
+    assert "• visit(where)" in prompts.compose(cfg, task=prompts.WANDER, tools=[walk_tool])

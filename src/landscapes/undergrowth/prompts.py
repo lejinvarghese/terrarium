@@ -27,8 +27,10 @@ from src.landscapes.undergrowth.config import (
     LANDSCAPE_DISPLAY_NAME,
     LANDSCAPE_INSTRUCTIONS,
     TOOL_INSTRUCTIONS,
+    TOOLS_IN_CHAT,
     WANDER_BRIEF,
 )
+from src.landscapes.undergrowth.tools import CONVERSE_TOOLS, Toolbox, briefing
 
 EXPLORE = "explore"
 CHAT = "chat"
@@ -55,28 +57,44 @@ def _home(cfg: dict) -> str:
     )
 
 
-def _tool_layer(cfg: dict) -> str:
-    """How to use the tools, with a neighbour as the example of whom to write to."""
+def _offered(cfg: dict, task: str, tools: list[dict] | None) -> list[dict]:
+    """The tools a synth has in this context: those it is given, or else what its task allows."""
+    if tools is not None:
+        return tools
+    if task not in (EXPLORE, CHAT, WANDER):
+        return []
+    allow = CONVERSE_TOOLS if task == CHAT else None
+    return Toolbox(None, cfg["id"], cfg["name"], allow=allow, share=None).schemas
+
+
+def _tool_layer(cfg: dict, tools: list[dict]) -> str:
+    """The tools and how to use them, with a neighbour as the example of whom to write to."""
     ids = agent_registry.list_agents()
     after = ids.index(cfg["id"]) + 1 if cfg["id"] in ids else 0
     peer = agent_registry.get_config(ids[after % len(ids)])["name"]
-    return TOOL_INSTRUCTIONS.format(peer=peer)
+    return TOOL_INSTRUCTIONS.format(peer=peer, tools=briefing(tools))
 
 
-def _task_layer(cfg: dict, task: str) -> list[str]:
+def _task_layer(cfg: dict, task: str, tools: list[dict]) -> list[str]:
     """How the agent should be working right now."""
     if task == EXPLORE:
-        return [cfg["drive"], LANDSCAPE_INSTRUCTIONS, _tool_layer(cfg)]
+        return [cfg["drive"], LANDSCAPE_INSTRUCTIONS, _tool_layer(cfg, tools)]
     if task == CAFE:
         return [CAFE_BRIEF.format(cafe=CAFE_NAME, host=CAFE_HOST)]
     if task == WANDER:
-        return [WANDER_BRIEF, _tool_layer(cfg)]
+        return [WANDER_BRIEF, _tool_layer(cfg, tools)]
     if task == COUNCIL:
         return [COUNCIL_BRIEF]
-    return [CONVERSATION_BRIEF]
+    return [CONVERSATION_BRIEF, TOOLS_IN_CHAT.format(tools=briefing(tools)) if tools else ""]
 
 
-def compose(cfg: dict, task: str = CHAT, delivery: str | None = None, extra: str = "") -> str:
+def compose(
+    cfg: dict,
+    task: str = CHAT,
+    delivery: str | None = None,
+    extra: str = "",
+    tools: list[dict] | None = None,
+) -> str:
     """Build one agent's system prompt for one context.
 
     Args:
@@ -85,11 +103,12 @@ def compose(cfg: dict, task: str = CHAT, delivery: str | None = None, extra: str
         delivery: "channel" (finds posted to Discord), "telegram", "discord" (a live
             conversation there), or None when the reply is the output
         extra: anything context-specific, e.g. who else is in the room
+        tools: the tool schemas it is given; what the task allows if not said
     """
     layers = [
         cfg["identity"],
         _home(cfg),
-        *_task_layer(cfg, task),
+        *_task_layer(cfg, task, _offered(cfg, task, tools)),
         DELIVERY.get(delivery, ""),
         extra,
     ]

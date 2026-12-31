@@ -20,8 +20,15 @@ from src.landscapes.undergrowth.config import (
     THINK,
 )
 from src.landscapes.undergrowth.explore import _build_kickoff, _build_system_prompt
+from src.landscapes.undergrowth.practice import PRACTICE
 from src.landscapes.undergrowth.sleep.clean import TOOL_TALK
-from src.landscapes.undergrowth.sleep.dataset import _call, slips, snapshot
+from src.landscapes.undergrowth.sleep.dataset import (
+    _call,
+    _held,
+    practice_setting,
+    slips,
+    snapshot,
+)
 from src.landscapes.undergrowth.tools import Toolbox, by_name
 from src.landscapes.undergrowth.visits import Visits
 from src.landscapes.undergrowth.wander import Walk, _kickoff
@@ -35,6 +42,7 @@ SUBJECTS = [
     ("canal lock engineering", "Mitre gates seal harder as the water rises against them."),
     ("bell-ringing notation", "Change ringers write permutations as columns of numbers."),
 ]
+PRACTISED_TESTS = 6  # moments of each practised tool the tests ask about
 HARD = {"replayed slip": 4, "walk": 12}  # asked more than once, since replies vary
 
 
@@ -44,6 +52,10 @@ def asked(agent_id: str) -> dict:
     cfg = agent_registry.get_config(agent_id)
     brief = [_build_system_prompt(cfg), Toolbox(None, agent_id, cfg["name"]).schemas]
     return {**HARD, "brief": hashlib.sha256(json.dumps(brief).encode()).hexdigest()[:12]}
+
+
+def names(schemas: list[dict]) -> set[str]:
+    return {s["function"]["name"] for s in schemas}
 
 
 def _results(topic: str, fact: str) -> str:
@@ -82,6 +94,7 @@ def scenarios(agent_id: str) -> list[dict]:
         places = [c["name"] for c in walk._places()]
         setting_out = _kickoff(walk, store, Visits(store.conn))
         slipped = slips(store, agent_id)
+        practised = {t: PRACTICE[t](store, agent_id) for t in sorted(PRACTICE) if t in names(tools)}
     system = {"role": "system", "content": _build_system_prompt(cfg)}
     for topic, fact in SUBJECTS:
         url = f"https://fieldnotes.example/{topic.replace(' ', '-')}"
@@ -119,9 +132,23 @@ def scenarios(agent_id: str) -> list[dict]:
         nudge = {"role": "user", "content": FOLLOWUP_PROMPTS[5]}
         messages = [system, opening, *slip["before"], nudge]
         add("replayed slip", messages, tools, {"write_message", "share_to_discord"})
-    wander = prompts.compose(cfg, task=prompts.WANDER, delivery="channel")
+    out += _practised(cfg, tools, agent_id, practised)
+    wander = prompts.compose(cfg, task=prompts.WANDER, delivery="channel", tools=walk_tools)
     outing = [{"role": "system", "content": wander}, {"role": "user", "content": setting_out}]
     add("walk", outing, walk_tools, {"visit", "read_message"}, ["home", *places])
+    return out
+
+
+def _practised(cfg: dict, tools: list, agent_id: str, practised: dict) -> list[dict]:
+    """Every tool that makes moments is asked about, on moments it was never trained on."""
+    out = []
+    for tool, moments in practised.items():
+        prompt, offered = practice_setting(cfg, tools, tool)
+        held = [m for m in moments if _held(f"{agent_id}{m.group}")]
+        for m in held[:PRACTISED_TESTS]:
+            messages = [{"role": "system", "content": prompt}, {"role": "user", "content": m.ask}]
+            case = {"messages": messages, "tools": offered, "expect": {tool}, "places": []}
+            out.append({"kind": f"practised {tool}", **case})
     return out
 
 

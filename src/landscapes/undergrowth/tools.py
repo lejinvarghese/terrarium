@@ -320,7 +320,7 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "web_search",
-            "description": "Search the web for current information on any topic. Returns titles, URLs and snippets.",
+            "description": "Search the web for current information on any topic. Returns titles, URLs and snippets. Use whenever you are curious.",
             "parameters": {
                 "type": "object",
                 "properties": {"query": {"type": "string", "description": "what to search for"}},
@@ -332,7 +332,7 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "web_fetch",
-            "description": "Fetch and read the full text of a web page by its URL.",
+            "description": "Fetch and read the full text of a web page by its URL. Use when you find a good link.",
             "parameters": {
                 "type": "object",
                 "properties": {"url": {"type": "string", "description": "the http(s) URL to read"}},
@@ -344,7 +344,7 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "read_message",
-            "description": "Read notes that other agents have left for you.",
+            "description": "Read notes that other agents have left for you. Check it first, every episode.",
             "parameters": {"type": "object", "properties": {}},
         },
     },
@@ -380,8 +380,9 @@ TOOL_SCHEMAS = [
             "name": "fetch_memory",
             "description": (
                 "Look up something from your own past: your journal, earlier explorations and "
-                "conversations, the cafe, notes you sent or got. Use it whenever you are asked "
-                "about, or want to build on, something that is not in front of you now."
+                "conversations, the cafe, notes you sent or got. You do not remember your past by "
+                "heart: call it before answering anything about what you did, wrote or learned "
+                "earlier, then answer from what it returns."
             ),
             "parameters": {
                 "type": "object",
@@ -432,6 +433,7 @@ REPEATED = {
     "note_to_self": "You already saved that. Go on to something new.",
 }
 FIND_MAX_CHARS = 1200
+CONVERSE_TOOLS = ("web_search", "web_fetch", "fetch_memory", "note_to_self")
 MEMORY_HITS = 4  # what a look into memory brings back
 MEMORY_CHARS = 600  # of each
 
@@ -443,6 +445,18 @@ def _offered_to(agent_id: str, schema: dict) -> dict:
     schema = copy.deepcopy(schema)
     schema["function"]["parameters"]["properties"]["to"]["enum"] = [*_peer_names(agent_id), "all"]
     return schema
+
+
+def briefing(schemas: list[dict]) -> str:
+    """The tools a synth is given, one line each, as the synth should read them in its prompt.
+    Written from the schemas themselves, so a new tool is described the moment it exists. Where
+    findings go is the delivery layer's to say."""
+    shares = {s["function"]["name"] for s in SHARE_SCHEMAS.values()}
+    return "\n".join(
+        f"• {f['name']}({', '.join(f['parameters'].get('properties', {}))})  {f['description']}"
+        for f in (s["function"] for s in schemas)
+        if f["name"] not in shares
+    )
 
 
 class Toolbox:

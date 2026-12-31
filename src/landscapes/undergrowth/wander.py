@@ -386,7 +386,9 @@ def run_walk(
     history = [
         {
             "role": "system",
-            "content": prompts.compose(cfg, task=prompts.WANDER, delivery="channel"),
+            "content": prompts.compose(
+                cfg, task=prompts.WANDER, delivery="channel", tools=toolbox.schemas
+            ),
         },
         {"role": "user", "content": _kickoff(walk, store, visits)},
     ]

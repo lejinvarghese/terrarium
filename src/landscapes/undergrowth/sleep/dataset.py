@@ -30,6 +30,7 @@ from src.landscapes.undergrowth.explore import (
     _build_kickoff,
     _build_system_prompt,
 )
+from src.landscapes.undergrowth.practice import PRACTICE
 from src.landscapes.undergrowth.sleep.clean import (
     MIN_REMARK,
     clean_journal,
@@ -48,15 +49,13 @@ from src.landscapes.undergrowth.world import World
 
 RESULT_CHARS = 1100  # tool results kept in an example
 HISTORY_CHARS = 6000  # conversation kept after the opening, newest first
+SHARED_CALLS = 12  # borrowed from the others for every tool they have used, whichever it is
 SHARED = {
-    "call:web_search": 16,
-    "call:web_fetch": 14,
-    "call:write_message": 12,
-    "call:share_to_discord": 10,
     "say": 36,  # knowing when to stop and react matters as much as calling well
     "moved on": 10,
 }
 VISITS = 8
+PRACTISED = 20  # moments a tool brings, for each tool that has some
 SLIPS = 16
 RARE = 0.25  # every kind of act is practised at least this often, next to the commonest
 MOST_COPIES = 2
@@ -96,6 +95,16 @@ def _clip(text: str, n: int) -> str:
 def _call(name: str, args: dict, lead: str = "") -> dict:
     call = {"function": {"name": name, "arguments": args}}
     return {"role": "assistant", "content": lead, "tool_calls": [call]}
+
+
+def practice_setting(cfg: dict, tools: list[dict], tool: str) -> tuple[str, list[dict]]:
+    """The brief and the tools a tool is practised with: a conversation's if it is offered there,
+    otherwise the exploring brief's."""
+    if tool in CONVERSE_TOOLS:
+        return _build_chat_prompt(cfg, "discord"), [
+            s for s in tools if s["function"]["name"] in CONVERSE_TOOLS
+        ]
+    return _build_system_prompt(cfg), tools
 
 
 def _said(turn: dict) -> list[dict]:
@@ -246,6 +255,20 @@ class Builder:
                 target = {"role": "assistant", "content": reply}
                 self.add("chat", f"chat{row['started_at']}", history, target, tools)
 
+    # -- tools practised before and beside their use -------------------------------
+    def practised(self) -> None:
+        """Moments made for every tool that can make them: one asked for in a conversation is
+        practised there, any other in the exploring brief."""
+        for tool in sorted({s["function"]["name"] for s in self.tools} & PRACTICE.keys()):
+            prompt, tools = practice_setting(self.cfg, self.tools, tool)
+            moments = PRACTICE[tool](self.store, self.agent_id)
+            for m in self.rng.sample(moments, min(PRACTISED, len(moments))):
+                history = [
+                    {"role": "system", "content": prompt},
+                    {"role": "user", "content": m.ask},
+                ]
+                self.add(f"practice:{tool}", m.group, history, _call(tool, m.call), tools)
+
     # -- what every synth should know ----------------------------------------------
     def facts(self, beside: int) -> list[dict]:
         """Told as passages, more of them the more there is beside them to learn, and once each
@@ -327,8 +350,12 @@ class Builder:
     def _walking(self) -> tuple[list, str]:
         """The tools and the brief a synth sets out with."""
         walk = Walk(self.store, World(self.store), Visits(self.store.conn), self.agent_id, "")
-        tools = Toolbox(self.store, self.agent_id, self.cfg["name"], extra=walk).schemas
-        return tools, prompts.compose(self.cfg, task=prompts.WANDER, delivery="channel")
+        tools = Toolbox(
+            self.store, self.agent_id, self.cfg["name"], share="discord", extra=walk
+        ).schemas
+        return tools, prompts.compose(
+            self.cfg, task=prompts.WANDER, delivery="channel", tools=tools
+        )
 
     def walks(self) -> None:
         visits, world = Visits(self.store.conn), World(self.store)
@@ -408,8 +435,14 @@ def shared_calls(store: Store, agent_id: str, rng: random.Random) -> list[dict]:
     testing = {f"ep{s['id']}" for s in slips(store, agent_id)}
     others = [a for a in agent_registry.list_agents() if a != agent_id]
     pool = [e for a in others for e in _explored_by(store, a, rng) if e["group"] not in testing]
-    chosen = [e for source, n in SHARED.items() for e in _some(pool, source, n, rng)]
+    chosen = [e for source, n in _wanted(pool).items() for e in _some(pool, source, n, rng)]
     return [{**e, "shared": True} for e in chosen]
+
+
+def _wanted(pool: list[dict]) -> dict[str, int]:
+    """How many of each kind to borrow: some of every call any synth has made, whatever the tool."""
+    calls = sorted({e["source"] for e in pool if e["source"].startswith("call:")})
+    return {**{source: SHARED_CALLS for source in calls}, **SHARED}
 
 
 def _first_move(e: dict) -> bool:
@@ -436,6 +469,7 @@ def gather(agent_id: str, seed: object = 0, db_path: Path = DB_PATH) -> list[dic
         b.cafe()
         b.walks()
         b.walked()
+        b.practised()
         # All that a synth lived is kept; only made-up and borrowed examples are limited.
         examples = [e for e in b.examples if e["source"] != "moved on"]
         searches = Counter(_act(e) for e in examples)["web_search"]
