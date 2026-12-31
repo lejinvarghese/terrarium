@@ -20,8 +20,8 @@ from src.landscapes.undergrowth.agents import agent_registry
 from src.landscapes.undergrowth.sleep.base import BASES, DEFAULT_BASE, ROOT, SLEEP_DIR
 from src.landscapes.undergrowth.sleep.run import _start
 
-TRAIN_MINUTES = 60  # going on from last week, over everything since
-WHOLE_NIGHT = timedelta(minutes=75)  # one synth with its tests
+TRAIN_MINUTES = 40  # going on from last week, over everything since
+WHOLE_NIGHT = timedelta(minutes=55)  # one synth with its tests
 FIRST_TRAIN_MINUTES = 100  # everything a synth ever lived, once
 FIRST_NIGHT = timedelta(minutes=165)
 LOG = "night.log"

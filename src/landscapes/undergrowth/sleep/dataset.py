@@ -59,8 +59,9 @@ SHARED = {
 VISITS = 8
 SLIPS = 16
 RARE = 0.25  # every kind of act is practised at least this often, next to the commonest
-MOST_COPIES = 4
-NIGHT = 360  # examples in a night that builds on an earlier one, before the rare are repeated
+MOST_COPIES = 2
+OLDER = 0.5  # older things replayed next to the new ones, so a week is not mostly repeats
+OLDER_AT_LEAST = 120  # and never fewer than this, for a quiet week
 HELD = 40  # held-out examples such a night is scored on
 RETOLD = {"fact", "memory:facts", "moved on"}  # made anew each time, so never news
 NUDGES = {
@@ -478,7 +479,7 @@ def _tonight(pool: list[dict], rng: random.Random, lived: set[str]) -> list[dict
     held = [e for e in pool if e["split"] == "held"]
     new = [e for e in train if is_new(e, lived)]
     old = [e for e in train if not is_new(e, lived)]
-    older = rng.sample(old, min(len(old), max(len(new), NIGHT - len(new))))
+    older = rng.sample(old, min(len(old), max(int(OLDER * len(new)), OLDER_AT_LEAST)))
     return new + older + rng.sample(held, min(len(held), HELD))
 
 

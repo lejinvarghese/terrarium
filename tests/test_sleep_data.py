@@ -18,7 +18,7 @@ from src.landscapes.undergrowth.sleep.clean import (
     prose_calls,
 )
 from src.landscapes.undergrowth.sleep.dataset import (
-    NIGHT,
+    OLDER_AT_LEAST,
     Builder,
     _act,
     _already_done,
@@ -180,7 +180,7 @@ def test_rare_acts_are_practised_more_and_nothing_is_taken_out():
         return [{"source": f"call:{name}", "split": "train", "target": call} for _ in range(n)]
 
     extra = Counter(_act(e) for e in _more_of_the_rare(act("web_search", 80) + act("visit", 6)))
-    assert extra == {"visit": 18}  # four of each, which is as far as it goes
+    assert extra == {"visit": 6}  # two of each, which is as far as it goes
     assert not _more_of_the_rare(act("web_search", 8) + act("visit", 6))
 
 
@@ -329,7 +329,7 @@ def test_a_later_night_learns_all_that_is_new_and_a_few_older_things():
     lived = {key(e) for e in _pool(99)}
     first = practice(_pool(100), random.Random(1), lived)
     second = practice(_pool(100), random.Random(2), lived)
-    assert len(first) == NIGHT and sum(e["group"] == "ep99" for e in first) == 10
+    assert len(first) == 10 + OLDER_AT_LEAST and sum(e["group"] == "ep99" for e in first) == 10
     assert {(e["group"], e["n"]) for e in first} != {(e["group"], e["n"]) for e in second}
     assert len(practice(_pool(100), random.Random(1))) == 1000
 
@@ -343,4 +343,4 @@ def test_a_busy_day_is_never_cut_short():
 def test_borrowed_and_retold_examples_are_not_news():
     old = [{**e, "shared": True} for e in _pool(50)]
     chosen = practice(old + _pool(1), random.Random(1), set())
-    assert len(chosen) == NIGHT and sum(not e.get("shared") for e in chosen) == 10
+    assert len(chosen) == 10 + OLDER_AT_LEAST and sum(not e.get("shared") for e in chosen) == 10

@@ -37,7 +37,7 @@ the measure of what it knows; it decides nothing.
 
 A synth's first night goes over everything it has lived once, and a short history up to three
 times, to make about 600 examples. Every later night goes on from the LoRA it runs on, with all
-that is new and a different handful of older things (`NIGHT` in `dataset.py`), and the result is
+that is new since the last one (a week) and a different handful of older things, half as many (`OLDER` in `dataset.py`), and the result is
 mixed half and half with where it began (`blend` in `base.py`). `--scratch` starts over.
 
 Each night only the new LoRA is tested. It is compared with the scores the LoRA before it got on its
