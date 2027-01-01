@@ -1,0 +1,42 @@
+.wrap {
+  padding: 12px;
+  font-family: var(--font-mono);
+  color: #aaa;
+}
+.summary {
+  font-size: 12px;
+  margin-bottom: 8px;
+  color: #888;
+}
+.svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: rgba(10, 10, 10, 0.5);
+  border: 1px solid rgba(235, 250, 29, 0.1);
+  border-radius: 8px;
+}
+.edge {
+  fill: none;
+  transition: stroke-opacity 0.2s ease;
+}
+.node {
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+.label {
+  font-size: 2.3px;
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+}
+.note {
+  font-size: 11px;
+  color: #777;
+  margin-top: 8px;
+}
+.empty {
+  padding: 24px;
+  text-align: center;
+  color: #888;
+}
