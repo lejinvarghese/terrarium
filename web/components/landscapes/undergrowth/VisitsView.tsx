@@ -55,7 +55,11 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
 
   const layout = useMemo(() => {
     if (!data) return null;
-    const rows = Math.max(agents.length, data.places.length, 1);
+    const everywhere = [
+      ...data.places,
+      ...data.neverVisited.map((name) => ({ name, visits: 0 })),
+    ];
+    const rows = Math.max(agents.length, everywhere.length, 1);
     const height = rows * HEIGHT_PER_ROW + 10;
     const step = (count: number) => (height - 10) / Math.max(count, 1);
     const left = agents.map((a, i) => ({
@@ -63,9 +67,9 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
       y: 5 + step(agents.length) * (i + 0.5),
       color: NODE_COLORS[i % NODE_COLORS.length],
     }));
-    const right = data.places.map((p, i) => ({
+    const right = everywhere.map((p, i) => ({
       ...p,
-      y: 5 + step(data.places.length) * (i + 0.5),
+      y: 5 + step(everywhere.length) * (i + 0.5),
     }));
     const most = Math.max(...data.edges.map((e) => e.count), 1);
     return { left, right, height, most };
@@ -81,10 +85,6 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
 
   return (
     <div className={styles.wrap}>
-      <div className={styles.summary}>
-        {data.total} visits · {data.places.length} places walked to ·{" "}
-        {data.neverVisited.length} named cells never visited
-      </div>
       <svg viewBox={`0 0 100 ${layout.height}`} className={styles.svg}>
         {data.edges.map((e) => {
           const from = layout.left.find((a) => a.agent_id === e.agent);
@@ -138,7 +138,9 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
             key={p.name}
             className={styles.node}
             onClick={() => setPlace(place === p.name ? null : p.name)}
-            style={{ opacity: place && place !== p.name ? 0.3 : 1 }}
+            style={{
+              opacity: place && place !== p.name ? 0.3 : p.visits ? 1 : 0.5,
+            }}
           >
             <circle
               cx={RIGHT}
@@ -154,15 +156,11 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
               className={styles.label}
               fill="#ccc"
             >
-              {p.name} · {p.visits}
+              {p.visits ? `${p.name} · ${p.visits}` : p.name}
             </text>
           </g>
         ))}
       </svg>
-      <div className={styles.note}>
-        Lines are walks to a place, thicker for more. Click a place to follow
-        who goes there, or pick a synth in the roster to follow where one goes.
-      </div>
     </div>
   );
 }
