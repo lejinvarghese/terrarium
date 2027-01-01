@@ -66,25 +66,23 @@ def next_chunk(current: int, steps_per_second: float | None) -> int:
     return int(min(MAX_CHUNK_STEPS, max(MIN_CHUNK_STEPS, steps_per_second * TARGET_TURN_SECONDS)))
 
 
-def stop_container() -> None:
-    """Stop and remove the ALIEN container if it exists."""
-    subprocess.run(["docker", "stop", config.CONTAINER], capture_output=True)
-    subprocess.run(["docker", "rm", config.CONTAINER], capture_output=True)
-
-
 class Runner:
     """One run: the ALIEN container, its recorder, its checkpoints and its state file."""
 
     def __init__(
         self,
         name: str,
-        client_factory: ClientFactory = lambda: connect(config.ALIEN_URL),
+        client_factory: ClientFactory | None = None,
         lock_path: Path | None = None,
         paths: RunPaths | None = None,
+        port: int | None = None,
     ) -> None:
         self.name = name
         self.paths = (paths or run_paths(name)).ensure()
-        self.client_factory = client_factory
+        self.port = port or int(self.state().get("port") or config.DEFAULT_PORT)
+        self.container = f"mycelium-{name}"
+        self.url = f"http://127.0.0.1:{self.port}/mcp"
+        self.client_factory = client_factory or (lambda: connect(self.url))
         self.lock_kwargs = {"path": lock_path} if lock_path else {}
 
     def state(self) -> dict[str, Any]:
@@ -106,32 +104,34 @@ class Runner:
 
     def container_running(self) -> bool:
         out = subprocess.run(
-            ["docker", "ps", "--filter", f"name=^{config.CONTAINER}$", "--format", "{{.Names}}"],
+            ["docker", "ps", "--filter", f"name=^{self.container}$", "--format", "{{.Names}}"],
             capture_output=True,
             text=True,
         ).stdout
-        return config.CONTAINER in out.split()
+        return self.container in out.split()
 
     def start_container(self) -> None:
         """Start ALIEN with its MCP server, on the host network so the server is reachable locally."""
         if self.container_running():
             return
         binary = self.binary()
-        subprocess.run(["docker", "rm", "-f", config.CONTAINER], capture_output=True)
+        subprocess.run(["docker", "rm", "-f", self.container], capture_output=True)
         uid_gid = f"{subprocess.check_output(['id', '-u']).decode().strip()}:{subprocess.check_output(['id', '-g']).decode().strip()}"
         inside = Path("/alien") / binary.parent.relative_to(config.ALIEN_HOME)
         subprocess.run(
             [
-                "docker", "run", "-d", "--name", config.CONTAINER, "--gpus", "all", "--network", "host",
+                "docker", "run", "-d", "--name", self.container, "--gpus", "all", "--network", "host",
                 "--user", uid_gid, "-e", "HOME=/tmp", "-e", "NVIDIA_DRIVER_CAPABILITIES=all",
                 "-v", f"{config.ALIEN_HOME}:/alien", "-v", f"{config.RUN_ROOT}:/runs",
-                "-w", str(inside), config.IMAGE, "./alien-cli", "--mcp",
+                "-w", str(inside), config.IMAGE, "./alien-cli", "--mcp", "--mcp-port", str(self.port),
             ],
             check=True,
         )  # fmt: skip
+        self._save_state(port=self.port, container=self.container)
 
     def stop_container(self) -> None:
-        stop_container()
+        subprocess.run(["docker", "stop", self.container], capture_output=True)
+        subprocess.run(["docker", "rm", self.container], capture_output=True)
 
     async def setup(self, spec: dict[str, Any]) -> dict[str, Any]:
         """Load the starting world before the first step, as the privileged setup of a run.
@@ -240,9 +240,12 @@ def main() -> None:
     multiple=True,
     help='JSON change, e.g. \'{"path": "...", "value": 0}\'.',
 )
-def start(run: str, preset: str, parameters: tuple[str, ...]) -> None:
+@click.option(
+    "--port", default=None, type=int, help="Port of this run's MCP server, one per running world."
+)
+def start(run: str, preset: str, parameters: tuple[str, ...], port: int | None) -> None:
     """Start the container and load the starting world of RUN."""
-    runner = Runner(run)
+    runner = Runner(run, port=port)
     runner.start_container()
     time.sleep(5)
     state = asyncio.run(
@@ -270,9 +273,10 @@ def status(run: str) -> None:
 
 
 @main.command()
-def stop() -> None:
-    """Stop and remove the ALIEN container."""
-    stop_container()
+@click.argument("run")
+def stop(run: str) -> None:
+    """Stop and remove the ALIEN container of RUN."""
+    Runner(run).stop_container()
 
 
 if __name__ == "__main__":

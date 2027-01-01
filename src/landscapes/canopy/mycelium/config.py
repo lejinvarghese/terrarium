@@ -25,9 +25,8 @@ def _main_checkout(root: Path) -> Path:
 MAIN = _main_checkout(ROOT)
 RUN_ROOT = Path(os.getenv("MYCELIUM_RUNS", MAIN / "data" / "mycelium"))
 ALIEN_HOME = Path(os.getenv("ALIEN_HOME", MAIN.parent / "alien"))
-ALIEN_URL = os.getenv("ALIEN_MCP_URL", "http://127.0.0.1:8765/mcp")
+DEFAULT_PORT = 8765
 IMAGE = "alien-build:cuda12.6"
-CONTAINER = "mycelium-alien"
 
 # Steps per turn on the GPU. A turn is short so that other inference waits at most one turn.
 DEFAULT_CHUNK_STEPS = int(os.getenv("MYCELIUM_CHUNK_STEPS", "2000"))

@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from fastmcp import FastMCP  # noqa: E402
 
-from src.landscapes.canopy.mycelium import config  # noqa: E402
 from src.landscapes.canopy.mycelium.config import run_paths  # noqa: E402
 from src.landscapes.canopy.mycelium.guard import GuardedAlien, InterventionRefused  # noqa: E402
 from src.landscapes.canopy.mycelium.ledger import Ledger  # noqa: E402
@@ -37,7 +36,7 @@ def _guarded_call(run: str, tool: str, arguments: dict[str, Any], reason: str) -
     paths = run_paths(run)
 
     async def go() -> Any:
-        async with connect(config.ALIEN_URL) as client:
+        async with connect(Runner(run).url) as client:
             return await GuardedAlien(client, paths.interventions).call(
                 tool, arguments, reason=reason
             )
