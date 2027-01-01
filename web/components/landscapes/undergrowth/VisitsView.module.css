@@ -25,9 +25,9 @@
   transition: opacity 0.2s ease;
 }
 .label {
-  font-size: 2.3px;
+  font-size: 1.3px;
   text-transform: uppercase;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.1px;
   pointer-events: none;
 }
 .note {

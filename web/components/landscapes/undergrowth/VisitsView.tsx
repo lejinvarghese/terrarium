@@ -34,9 +34,9 @@ interface Props {
   selectedAgent: string | null;
 }
 
-const HEIGHT_PER_ROW = 7;
-const LEFT = 24;
-const RIGHT = 76;
+const HEIGHT_PER_ROW = 5;
+const LEFT = 18;
+const RIGHT = 58;
 
 /** Synths on the left, places on the right, a line for every synth that has walked to a place. */
 export default function VisitsView({ agents, selectedAgent }: Props) {
@@ -62,7 +62,6 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
       ...a,
       y: 5 + step(agents.length) * (i + 0.5),
       color: NODE_COLORS[i % NODE_COLORS.length],
-      stats: data.agents.find((v) => v.id === a.agent_id),
     }));
     const right = data.places.map((p, i) => ({
       ...p,
@@ -118,20 +117,19 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
             <circle
               cx={LEFT}
               cy={a.y}
-              r="1.6"
+              r="0.9"
               fill="#111"
               stroke={a.color}
-              strokeWidth="0.4"
+              strokeWidth="0.25"
             />
             <text
-              x={LEFT - 3}
+              x={LEFT - 2}
               y={a.y + 0.8}
               textAnchor="end"
               className={styles.label}
               fill="#ccc"
             >
               {a.agent_name}
-              {a.stats ? ` · home ${a.stats.home}/${a.stats.walks}` : ""}
             </text>
           </g>
         ))}
@@ -145,13 +143,13 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
             <circle
               cx={RIGHT}
               cy={p.y}
-              r="1.6"
+              r="0.9"
               fill="#111"
               stroke="#EBFA1D"
-              strokeWidth="0.4"
+              strokeWidth="0.25"
             />
             <text
-              x={RIGHT + 3}
+              x={RIGHT + 2}
               y={p.y + 0.8}
               className={styles.label}
               fill="#ccc"
@@ -162,9 +160,8 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
         ))}
       </svg>
       <div className={styles.note}>
-        Lines are walks to a place, thicker for more. “home n/m” is the walks a
-        synth spent at its own home. Click a place to follow who goes there;
-        pick a synth on the left list to follow where one goes.
+        Lines are walks to a place, thicker for more. Click a place to follow
+        who goes there, or pick a synth in the roster to follow where one goes.
       </div>
     </div>
   );
