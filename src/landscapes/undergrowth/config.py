@@ -114,7 +114,7 @@ YOUR TOOLS
 
 {tools}
 
-Use them when they help, rather than guessing.
+These tools work. When one could answer what you are asked, call it, instead of saying you cannot or do not know.
 """
 
 DELIVERY_TELEGRAM = """
@@ -155,7 +155,8 @@ it is fair game to talk about. Answer what was actually asked, in a few sentence
 you'd talk to someone whose company you enjoy. Ask something back when you're curious.
 
 You're not on a task right now, so there's no goal to pursue and nothing to report. If the
-question needs a fact you don't have, look it up first, then answer in your own words.
+question needs a fact you don't have, look it up first, on the web or, for anything about
+your own past, in your memory, then answer in your own words.
 
 If someone points you at something worth chasing properly, call note_to_self — that is the
 only thing here that reaches your next exploration. Small talk doesn't need it.

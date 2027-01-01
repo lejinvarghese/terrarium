@@ -34,21 +34,39 @@ def practises(tool: str):
     return register
 
 
-ASKS = (
-    "Do you remember what you wrote about {} before?",
-    "What did you find out about {}? It was a while ago.",
-    "Remind me, what happened with {}?",
-    "I forget what you said about {}. Can you tell me?",
-    "Last time you mentioned {}. What was it?",
-    "Before we go on: what do you know about {} from earlier?",
-)
+ASKS = {
+    "journal": (
+        "What did you write in your journal about {}?",
+        "Do you remember what your journal says about {}?",
+        "I forget what you wrote down about {}. Can you tell me?",
+    ),
+    "exploration": (
+        "What did you find out when you explored {}? It was a while ago.",
+        "Remind me what you learned about {} on one of your explorations.",
+    ),
+    "cafe": (
+        "What did you take away from the evening at the cafe about {}?",
+        "Last time at the cafe {} came up. What was it about?",
+    ),
+    "note": (
+        "What was that note about {}? Look back at what was said.",
+        "Someone left you a note about {}. What did it say?",
+    ),
+}
+ANY = ("Do you remember what you wrote about {} before?", "What do you know about {} from earlier?")
 
 
 def _distinctive(texts: list[str]) -> list[str | None]:
-    """For each text, its rarest long word among all of them: what it is about."""
-    words = [set(re.findall(r"[a-z]{6,}", t.lower())) for t in texts]
+    """For each text, a long word no other text has: what it is about. None if it has none."""
+    words = [set(re.findall(r"[a-z]{8,}", t.lower())) for t in texts]
     seen = Counter(w for ws in words for w in ws)
-    return [min(ws, key=lambda w: (seen[w], -len(w), w)) if ws else None for ws in words]
+    own = [[w for w in ws if seen[w] == 1] for ws in words]
+    return [max(ws, key=lambda w: (len(w), w)) if ws else None for ws in own]
+
+
+def _ask(kind: str, i: int) -> str:
+    asks = ASKS.get(kind, ANY)
+    return asks[i % len(asks)]
 
 
 @practises("fetch_memory")
@@ -57,7 +75,7 @@ def recall(store: Store, agent_id: str) -> list[Moment]:
     past = store.remembered(agent_id)
     topics = _distinctive([m["text"] for m in past])
     return [
-        Moment(f"recall:{m['kind']}{m['day']}{i}", ASKS[i % len(ASKS)].format(w), {"about": w})
+        Moment(f"recall:{m['kind']}{m['day']}{i}", _ask(m["kind"], i).format(w), {"about": w})
         for i, (m, w) in enumerate(zip(past, topics, strict=True))
         if w
     ]

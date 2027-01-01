@@ -349,9 +349,9 @@ def test_borrowed_and_retold_examples_are_not_news():
 def _lived_store(tmp_path):
     store = Store(tmp_path / "p.db", tmp_path / "logs")
     for day, text in (
-        ("2026-12-01", "Learned how octopus arms think on their own, a surprising discovery."),
-        ("2026-12-02", "Read about sourdough starters and their wild yeasts."),
-        ("2026-12-03", "Studied lighthouse lenses and the Fresnel design."),
+        ("2026-12-01", "Learned how cephalopods think with their arms on their own."),
+        ("2026-12-02", "Read about sourdough fermentation and their wild yeasts."),
+        ("2026-12-03", "Studied lighthouse lenses and the Fresnel engineering."),
     ):
         store.set_journal("A001", day, text)
     return store
@@ -418,3 +418,12 @@ def test_calls_borrowed_from_the_others_cover_any_tool_they_have_used(tmp_path, 
     monkeypatch.setattr(dataset, "slips", lambda store, agent: [])
     shared = dataset.shared_calls(None, "A001", random.Random(0))
     assert len(shared) == dataset.SHARED_CALLS and all(e["shared"] for e in shared)
+
+
+def test_a_small_kind_of_example_is_practised_whole_every_night_and_never_sampled_away():
+    walk = {"source": "walk:visit", "split": "train", "group": "w", "target": {}}
+    walks = [{**walk, "n": i, "group": f"w{i}"} for i in range(12)]
+    lived = {key(e) for e in _pool(99)}
+    tonight = practice(_pool(100) + walks, random.Random(1), lived)
+    assert sum(e["source"] == "walk:visit" for e in tonight) == 12
+    assert len(tonight) == 10 + OLDER_AT_LEAST + 12

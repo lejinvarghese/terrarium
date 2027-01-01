@@ -61,6 +61,7 @@ RARE = 0.25  # every kind of act is practised at least this often, next to the c
 MOST_COPIES = 2
 OLDER = 0.5  # older things replayed next to the new ones, so a week is not mostly repeats
 OLDER_AT_LEAST = 120  # and never fewer than this, for a quiet week
+SMALL_KIND = 40  # a kind of example with no more than this many is practised whole, every night
 HELD = 40  # held-out examples such a night is scored on
 RETOLD = {"fact", "memory:facts", "moved on"}  # made anew each time, so never news
 NUDGES = {
@@ -508,13 +509,26 @@ def practice(pool: list[dict], rng: random.Random, lived: set[str] | None = None
     return examples
 
 
+def _kind(e: dict) -> str:
+    return e["source"].split(":")[0]
+
+
+def _split_small(train: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Kinds with few examples (walks, practice moments), apart from the rest."""
+    sizes = Counter(_kind(e) for e in train)
+    return (
+        [e for e in train if sizes[_kind(e)] <= SMALL_KIND],
+        [e for e in train if sizes[_kind(e)] > SMALL_KIND],
+    )
+
+
 def _tonight(pool: list[dict], rng: random.Random, lived: set[str]) -> list[dict]:
-    train = [e for e in pool if e["split"] == "train"]
+    small, rest = _split_small([e for e in pool if e["split"] == "train"])
     held = [e for e in pool if e["split"] == "held"]
-    new = [e for e in train if is_new(e, lived)]
-    old = [e for e in train if not is_new(e, lived)]
+    new = [e for e in rest if is_new(e, lived)]
+    old = [e for e in rest if not is_new(e, lived)]
     older = rng.sample(old, min(len(old), max(int(OLDER * len(new)), OLDER_AT_LEAST)))
-    return new + older + rng.sample(held, min(len(held), HELD))
+    return small + new + older + rng.sample(held, min(len(held), HELD))
 
 
 def _act(e: dict) -> str | None:
