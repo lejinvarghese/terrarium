@@ -115,6 +115,22 @@ CELLS = [
             "the air above a glowing glass floor, leaf-shaped instrument panels at its edge"
         ),
     },
+    {
+        "q": -2,
+        "r": 1,
+        "name": "Mycelium",
+        "kind": "tide pool",
+        "service": "mycelium",
+        "keepers": ["nyx", "sage"],
+        "purpose": (
+            "a sealed, slow-running artificial-life tide pool, tended by Nyx, where "
+            "evolution can be watched"
+        ),
+        "blurb": (
+            "under the canopy, a small dark sea of glowing cells drifts and divides; "
+            "green grazers feed on light and red hunters follow"
+        ),
+    },
 ]
 
 

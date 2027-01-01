@@ -192,8 +192,8 @@ Terrarium side, and in the `../alien` fork for the engine side.
 
 **Build route (2027-01-01): Docker.** The host has cmake 3.22.1 and g++ 11.4 (Ubuntu 22.04) with
 CUDA 12.3, but ALIEN needs cmake 3.31+ and a C++23 `<format>` (gcc 13+). The host toolchain is left
-untouched. The fork has `docker/build/` (Ubuntu 24.04, gcc 13, CUDA 12.6, pip cmake) and
-`docker/build/build.sh` compiles `alien-cli` for compute capability 7.5 into `build-docker/` in the
+untouched. The fork has `docker/toolchain/` (Ubuntu 24.04, gcc 13, CUDA 12.6, pip cmake) and
+`docker/toolchain/build.sh` compiles `alien-cli` for compute capability 7.5 into `build-docker/` in the
 fork checkout. CUDA 12.6 is used instead of upstream's CUDA 13 because the driver here (560) is older
 than the 580 that CUDA 13 needs. It is unverified that ALIEN compiles on CUDA 12.6. The first build is
 running, and slices 1 and 2 are **not compiled or tested** until it finishes.
