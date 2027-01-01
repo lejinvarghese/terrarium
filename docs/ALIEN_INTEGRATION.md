@@ -182,19 +182,21 @@ the fork instead.
 Work happens in the `feat/mycelium-alien` worktree (Herdr workspace `mycelium-alien`) for the
 Terrarium side, and in the `../alien` fork for the engine side.
 
-| #   | Slice                                                                                                                                  | Where                                                                                                                                                          | Status                                          |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| 1   | Expose average mutation rate, average energy, max generation, total mutations, attacked energy and muscle activity in `get_statistics` | fork, `McpViewTools.cpp`                                                                                                                                       | written and committed locally, **not compiled** |
-| 2   | Record the parent lineage when a new one forms and expose it as `parent_lineage_id`                                                    | fork, `MutationProcessor.cuh` (line where `createLineageId()` is called), per-lineage slot in `SimulationStatistics.cuh`, `LineageStatisticsEntry`, MCP output | not started                                     |
-| 3   | Poller and recorder: call `get_statistics` on a schedule, append to CSV, log each new lineage with its parent once                     | terrarium, new Mycelium module in Nyx's scope                                                                                                                  | not started                                     |
-| 4   | Headless runner under `gpu_lock`: `alien-cli --mcp`, `.sim` checkpoints, two arms (meta-mutation on vs frozen)                         | terrarium                                                                                                                                                      | not started                                     |
-| 5   | Canopy cell entry (`cells.py`: name, keepers, purpose, blurb, service) and weekly report hook                                          | terrarium                                                                                                                                                      | not started                                     |
+| #   | Slice                                                                                                                                  | Where                                                                                                                                                          | Status                              |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| 1   | Expose average mutation rate, average energy, max generation, total mutations, attacked energy and muscle activity in `get_statistics` | fork, `McpViewTools.cpp`                                                                                                                                       | committed in fork, **not compiled** |
+| 2   | Record the parent lineage when a new one forms and expose it as `parent_lineage_id`                                                    | fork, `MutationProcessor.cuh` (line where `createLineageId()` is called), per-lineage slot in `SimulationStatistics.cuh`, `LineageStatisticsEntry`, MCP output | not started                         |
+| 3   | Poller and recorder: call `get_statistics` on a schedule, append to CSV, log each new lineage with its parent once                     | terrarium, new Mycelium module in Nyx's scope                                                                                                                  | not started                         |
+| 4   | Headless runner under `gpu_lock`: `alien-cli --mcp`, `.sim` checkpoints, two arms (meta-mutation on vs frozen)                         | terrarium                                                                                                                                                      | not started                         |
+| 5   | Canopy cell entry (`cells.py`: name, keepers, purpose, blurb, service) and weekly report hook                                          | terrarium                                                                                                                                                      | not started                         |
 
-**Build blocker (found 2027-01-01):** ALIEN needs cmake 3.31+ and a C++23 compiler with `std::format`
-(gcc 13+). This machine has cmake 3.22.1 and g++ 11.4 (Ubuntu 22.04), with CUDA 12.3 (whose
-supported host compilers stop around gcc 12). So we need a newer cmake (for example from pip) and
-a newer host compiler, and probably CUDA 12.4 or later to pair with gcc 13. Nothing is built or
-tested yet. vcpkg is already initialised in the fork checkout.
+**Build route (2027-01-01): Docker.** The host has cmake 3.22.1 and g++ 11.4 (Ubuntu 22.04) with
+CUDA 12.3, but ALIEN needs cmake 3.31+ and a C++23 `<format>` (gcc 13+). The host toolchain is left
+untouched. The fork has `docker/build/` (Ubuntu 24.04, gcc 13, CUDA 12.6, pip cmake) and
+`docker/build/build.sh` compiles `alien-cli` for compute capability 7.5 into `build-docker/` in the
+fork checkout. CUDA 12.6 is used instead of upstream's CUDA 13 because the driver here (560) is older
+than the 580 that CUDA 13 needs. It is unverified that ALIEN compiles on CUDA 12.6. The first build is
+running, and slices 1 and 2 are **not compiled or tested** until it finishes.
 
 ## Where each agent would put it
 
