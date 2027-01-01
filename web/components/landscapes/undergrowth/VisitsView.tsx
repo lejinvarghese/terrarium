@@ -42,6 +42,10 @@ const RIGHT = 58;
 export default function VisitsView({ agents, selectedAgent }: Props) {
   const [data, setData] = useState<VisitData | null>(null);
   const [place, setPlace] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<{
+    side: "left" | "right";
+    id: string;
+  } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -62,17 +66,35 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
     const rows = Math.max(agents.length, everywhere.length, 1);
     const height = rows * HEIGHT_PER_ROW + 10;
     const step = (count: number) => (height - 10) / Math.max(count, 1);
+    const tally = (key: "agent" | "place", id: string) => {
+      const mine = data.edges.filter((e) => e[key] === id);
+      return {
+        visits: mine.reduce((n, e) => n + e.count, 0),
+        distinct: mine.length,
+      };
+    };
     const left = agents.map((a, i) => ({
       ...a,
+      ...tally("agent", a.agent_id),
       y: 5 + step(agents.length) * (i + 0.5),
       color: NODE_COLORS[i % NODE_COLORS.length],
     }));
     const right = everywhere.map((p, i) => ({
       ...p,
+      ...tally("place", p.name),
       y: 5 + step(everywhere.length) * (i + 0.5),
     }));
     const most = Math.max(...data.edges.map((e) => e.count), 1);
-    return { left, right, height, most };
+    const strongest = (nodes: { visits: number }[]) =>
+      Math.max(...nodes.map((n) => n.visits), 1);
+    return {
+      left,
+      right,
+      height,
+      most,
+      leftMost: strongest(left),
+      rightMost: strongest(right),
+    };
   }, [data, agents]);
 
   if (!data || !layout) return <div className={styles.empty}>Loading…</div>;
@@ -81,7 +103,11 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
 
   const lit = (e: Edge) =>
     (!selectedAgent || e.agent === selectedAgent) &&
-    (!place || e.place === place);
+    (!place || e.place === place) &&
+    (!hovered || (hovered.side === "left" ? e.agent : e.place) === hovered.id);
+
+  /** A node fills in the more it has been walked: faint for none, solid for the most. */
+  const fill = (visits: number, most: number) => 0.08 + 0.92 * (visits / most);
 
   return (
     <div className={styles.wrap}>
@@ -110,6 +136,8 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
           <g
             key={a.agent_id}
             className={styles.node}
+            onMouseEnter={() => setHovered({ side: "left", id: a.agent_id })}
+            onMouseLeave={() => setHovered(null)}
             style={{
               opacity: selectedAgent && selectedAgent !== a.agent_id ? 0.3 : 1,
             }}
@@ -118,7 +146,8 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
               cx={LEFT}
               cy={a.y}
               r="0.9"
-              fill="#111"
+              fill={a.color}
+              fillOpacity={fill(a.visits, layout.leftMost)}
               stroke={a.color}
               strokeWidth="0.25"
             />
@@ -130,6 +159,9 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
               fill="#ccc"
             >
               {a.agent_name}
+              {hovered?.side === "left" && hovered.id === a.agent_id
+                ? ` · ${a.distinct} places`
+                : ""}
             </text>
           </g>
         ))}
@@ -138,15 +170,18 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
             key={p.name}
             className={styles.node}
             onClick={() => setPlace(place === p.name ? null : p.name)}
+            onMouseEnter={() => setHovered({ side: "right", id: p.name })}
+            onMouseLeave={() => setHovered(null)}
             style={{
-              opacity: place && place !== p.name ? 0.3 : p.visits ? 1 : 0.5,
+              opacity: place && place !== p.name ? 0.3 : 1,
             }}
           >
             <circle
               cx={RIGHT}
               cy={p.y}
               r="0.9"
-              fill="#111"
+              fill="#EBFA1D"
+              fillOpacity={fill(p.visits, layout.rightMost)}
               stroke="#EBFA1D"
               strokeWidth="0.25"
             />
@@ -156,7 +191,9 @@ export default function VisitsView({ agents, selectedAgent }: Props) {
               className={styles.label}
               fill="#ccc"
             >
-              {p.visits ? `${p.name} · ${p.visits}` : p.name}
+              {hovered?.side === "right" && hovered.id === p.name
+                ? `${p.name} · ${p.distinct} synths`
+                : p.name}
             </text>
           </g>
         ))}
